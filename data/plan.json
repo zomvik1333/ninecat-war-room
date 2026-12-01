@@ -1,5 +1,5 @@
 {
- "made": "2026-11-21",
+ "made": "2026-11-29",
  "note": "The season plan for every device. Order is FG%, FT%, 3PM, PTS, REB, AST, STL, BLK, TO. Roles are lock, build, bonus, low, punt and swing.",
  "roles": [
   "low",
@@ -41,14 +41,14 @@
    "Moussa Diabate"
   ],
   "float": [
-   "Devin Vassell",
    "Grayson Allen",
    "Brook Lopez",
-   "Matisse Thybulle"
+   "Matisse Thybulle",
+   "Jordan Poole",
+   "Kevin Porter Jr."
   ],
   "drop": [
-   "Yves Missi",
-   "Jalen Green"
+   "Tre Jones"
   ]
  },
  "review": {
@@ -57,9 +57,13 @@
    "note": "his first five games after the Nov 10 trade for Klay, a Hornets starter level role keeps him floating, a clear step back makes him droppable"
   },
   "Matisse Thybulle": {
-   "games": 21,
-   "note": "Austin Reaves is due back about Nov 23. After four games with Reaves back, if Thybulle is still a lead steals source he stays floating, if his minutes and steals fall he becomes droppable"
+   "games": 22,
+   "note": "Austin Reaves returned on Nov 27, which was his 19th game (21 minutes, 4 steals). After four games with Reaves back, so after his 22nd game, if Thybulle is still a lead steals source he stays floating, if his minutes and steals fall he becomes droppable"
+  },
+  "Kevin Porter Jr.": {
+   "games": 6,
+   "note": "Added Nov 28 as a stash while he gets into game shape with Orlando. Vikas set a six game watch from his first game. The first two are warm ups, after that his line should climb game by game toward what he did with Milwaukee last season. If six games pass with nothing commendable, drop him"
   }
  },
- "tiersNote": "Set by Vikas on Oct 24 2026, updated Oct 26, Oct 28, Nov 4, Nov 11 and Nov 15 2026. On Nov 11 Kyrie joined trade only, Larsson moved up to floating and Hayes became the first drop. On Nov 15 Missi joined floating after his return, Larsson and Hayes had left the roster. Later on Nov 15 Dunn became droppable after 18, 19 and 20 minute games, with the weekend rentals Thybulle and Cameron Johnson. On Nov 16 Dunn left the roster and Brook Lopez came in. He was first placed droppable, then moved to floating the same day under the pickup rule, since his line as a starter is good, with a review after two games. trade is trade only, never dropped unless out for the season or out more than 6 weeks with no IL spot. float is earning his spot, never dropped for a stream. drop goes for any clear upgrade. A player on no list counts as droppable. review gives the games after which a spot is checked again and what else to watch. Streams should favor players who also last. On Nov 20 Vikas dropped Keaton Wagler and added Jalen Green. The nightly scan placed Green droppable under the pickup rule, since his season line is middling for nine cat (about 12 points on 42 percent with 2.5 turnovers in 27 minutes) and his last two weeks rank near 260. Vikas can move him up. Also on Nov 20 two reviews came due and the scan made the calls. Brook Lopez holds the Clippers starting center job on the depth chart with a 23 point game this week, so he stays floating and his review is closed. Onyeka Okongwu reached 15 games at about 15 points and 8 boards in 31 minutes as Atlanta lead center with no better center on waivers, so he stays trade only and his review is closed. On Nov 21 Vikas moved Moussa Diabate to trade only, he is playing great. Yves Missi became droppable, first in line ahead of Jalen Green, since he is playing badly. Vassell and Lopez stay floating, Grayson Allen still has to earn his spot. Thybulle stays floating with a review once Austin Reaves returns."
+ "tiersNote": "Set by Vikas on Oct 24 2026, updated Oct 26, Oct 28, Nov 4, Nov 11 and Nov 15 2026. On Nov 11 Kyrie joined trade only, Larsson moved up to floating and Hayes became the first drop. On Nov 15 Missi joined floating after his return, Larsson and Hayes had left the roster. Later on Nov 15 Dunn became droppable after 18, 19 and 20 minute games, with the weekend rentals Thybulle and Cameron Johnson. On Nov 16 Dunn left the roster and Brook Lopez came in. He was first placed droppable, then moved to floating the same day under the pickup rule, since his line as a starter is good, with a review after two games. trade is trade only, never dropped unless out for the season or out more than 6 weeks with no IL spot. float is earning his spot, never dropped for a stream. drop goes for any clear upgrade. A player on no list counts as droppable. review gives the games after which a spot is checked again and what else to watch. Streams should favor players who also last. On Nov 20 Vikas dropped Keaton Wagler and added Jalen Green. The nightly scan placed Green droppable under the pickup rule, since his season line is middling for nine cat (about 12 points on 42 percent with 2.5 turnovers in 27 minutes) and his last two weeks rank near 260. Vikas can move him up. Also on Nov 20 two reviews came due and the scan made the calls. Brook Lopez holds the Clippers starting center job on the depth chart with a 23 point game this week, so he stays floating and his review is closed. Onyeka Okongwu reached 15 games at about 15 points and 8 boards in 31 minutes as Atlanta lead center with no better center on waivers, so he stays trade only and his review is closed. On Nov 21 Vikas moved Moussa Diabate to trade only, he is playing great. Yves Missi became droppable, first in line ahead of Jalen Green, since he is playing badly. Vassell and Lopez stay floating, Grayson Allen still has to earn his spot. Thybulle stays floating with a review once Austin Reaves returns. On Nov 23 Vikas dropped Missi for Jordan Poole as a stream for the Haziq week. The Nov 24 scan placed Poole droppable, first to go once the usage ends, ahead of Jalen Green. On Nov 28 Vikas dropped Jalen Green for Kevin Porter Jr. and Devin Vassell for Kyle Kuzma. On his word Porter is floating with a six game watch from his first game, drop him if nothing commendable shows by then. Kuzma is a weekend rental and droppable, first to go. The scan moved Jordan Poole up to floating after three useful games in a row and because Vikas said he wants to hold him. On Nov 28 Kuzma sat with a sore foot and Vikas dropped him the same day for another player, so he came off the tiers on Nov 29. The new player is tiered at the next Yahoo read. The Nov 29 Yahoo read showed Tre Jones in for Kuzma. The scan placed him droppable under the pickup rule, since his minutes are up only while Josh Giddey is hurt and his line is thin for nine cat (about 11 points and 5 assists with almost no threes)."
 }
