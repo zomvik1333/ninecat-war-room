@@ -18,6 +18,15 @@ Live site at https://ninecatwarroom.vercel.app
 * vercel.json lets the scanner read the data files from the live site.
 * scan/fetch-games.js reads ESPN box scores into data/games.json each night, numbers only.
 
+## Version 26.50 (branch main), Dec 3 2026, In talks is gone from the manager pages
+
+Vikas, Dec 3 2026. He does not use the In talks section, and it showed an old offer (Quickley for Zion) that the checks still fail, only because its gain had turned positive.
+
+* By manager no longer shows an In talks section. Nothing else on the page changed
+* The notes file still keeps every talk. A deal marked no still never shows for that manager
+* No number changed. Trade gains, the room, the floor, pickups and the week forecast are the same as 26.49, so CALV stays 26.49
+* Fallback branch fallback-v26-49-before-no-in-talks holds 26.49
+
 ## Version 26.49 (branch main), Nov 26 2026, a season built while a starter sat is counted lower when he returns
 
 Vikas, Nov 26 2026. He caught it on Isaiah Hartenstein, whose whole season came with Chet Holmgren out. The fill in test only fires when a player's minutes are up against his own season, so it never fired, and nothing lowered Hartenstein for the day Holmgren is due back.
