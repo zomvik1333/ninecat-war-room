@@ -18,6 +18,17 @@ Live site at https://ninecatwarroom.vercel.app
 * vercel.json lets the scanner read the data files from the live site.
 * scan/fetch-games.js reads ESPN box scores into data/games.json each night, numbers only.
 
+## Version 26.51 (branch main), Dec 8 2026, a hurt player with a return date is counted as back
+
+Vikas, Dec 8 2026. Against Aditya the week forecast read 86 percent while five of Aditya's players were out with a return date of Thursday. Each of them counted 60 percent a game. Vikas asked that every matchup forecast assume a returning player is in, and that it never be fooled by players left on the bench.
+
+* A hurt player whose news has a return date counts as playing from that date like a healthy player, 96 percent a game. It was 60 percent. This holds for both teams
+* A hurt player with no return date still counts zero for the week
+* Nothing changed in how lineups are read. Each team's best ten are picked from the whole roster every day, so a bench or IL spot never hides a player
+* The week forecast, the Monday call, the pickups week score and the swing line move with it. The Aditya forecast reads about 79 percent on the Dec 8 scan. Season numbers, trade gains, the room and the floor do not change
+* CALV is 26.51, so the past week checks are worked out again with the new rule
+* Fallback branch fallback-v26-50-before-return-in holds 26.50
+
 ## Version 26.50 (branch main), Dec 3 2026, In talks is gone from the manager pages
 
 Vikas, Dec 3 2026. He does not use the In talks section, and it showed an old offer (Quickley for Zion) that the checks still fail, only because its gain had turned positive.

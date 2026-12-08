@@ -382,7 +382,11 @@ const outYet=(p,day)=>!!(p.ret && day && day<p.ret);
    again from that date at the questionable share. Over weeks 2 to 5 the players tagged out on a Monday who did come back that week played 70 percent of the
    week's games. Before the date he still counts zero. A player tagged out with no return date still counts zero all week, and a player on IL who is no longer
    tagged out is unchanged, the pickups card already asks for him to be moved back */
-const RET_PCT=0.6;
+/* Vikas, Dec 8 2026, version 26.51. His rule for every matchup forecast. A hurt player with a return date in the news is assumed back and playing from that
+   date, the same as a healthy player (96 percent a game), on his team and on the other team alike. A hurt player with no return date still counts zero. Before
+   this a returning player counted 60 percent a game, which read the other team lighter than it could turn out. Lineups never came into it, each team's best
+   ten are picked from the whole roster every day, so a player parked on the bench or in IL is counted the day he can play */
+const RET_PCT=0.96;
 const pNow=(p,day)=>outYet(p,day)?0:isOut(p)?(p.backDay && day && day>=p.backDay?RET_PCT:0):isIL(p)?0:!p.status?0.96:/^P$/i.test(p.status)?0.9:isDoubt(p)?0.25:isGTD(p)?0.75:0.6;
 // Pickups take a further cut for a tag, for the risk that the add is wasted while he sits. It is the cut for a one week stream. A keep takes half of it.
 // A tag this code does not know is cut like questionable. Probable and out take none. Out is handled by the return date instead
@@ -1002,7 +1006,7 @@ function weekSwing(ctx,base){
     const winOf=(a,b)=>pWin5(calP(catProbs(a,b,ctx.u,ctx.up)));
     const who=[], due=[]; let lo=base.win, hi=base.win;
     [ME,opp].forEach(t=>ros[t].forEach(u=>{ if(!u.proj || u._old) return; const dd=days.filter(d=>playsOn(u.team,d) && !(u._from && d<u._from)); if(!dd.length) return;
-      const part=dd.filter(d=>{ const q=pNow(u,d); return q>0 && q<0.95; }); if(!part.length) return;
+      const part=dd.filter(d=>{ const q=pNow(u,d); return q>0 && (q<0.95 || (isOut(u) && !!u.backDay)); }); if(!part.length) return; // 26.51, a returning player counts in full now, he is still tried both ways
       if(isOut(u) && u.backDay) due.push({name:u.name,mine:t===ME,day:u.backDay,g:part.length});
       const run=v=>{ const T=weekProj(ctx,ros[t],t,days,ctx.act,(p,day)=>p.id===u.id?(pNow(p,day)>0?v:0):pNow(p,day)); return t===ME?winOf(T,proj[opp]):winOf(proj[ME],T); };
       const a=run(0.96), b=run(0), l=Math.min(a,b), h=Math.max(a,b); lo=Math.min(lo,l); hi=Math.max(hi,h); who.push({name:u.name,mine:t===ME,d:h-l}); }));
@@ -1011,7 +1015,7 @@ function weekSwing(ctx,base){
   }catch(e){ return null; } }
 const swingWords=sw=>!sw || !sw.who.length || pc(sw.hi)-pc(sw.lo)<3?'':'One injury call can move it between '+pc(sw.lo)+' and '+pc(sw.hi)+' percent, most on '+listWords(sw.who.map(x=>x.name))+'.';
 const dueWords=(sw,oppName)=>{ if(!sw || !sw.due.length) return ''; const f=a=>listWords(a.map(x=>x.name+' from '+nice(x.day)));
-  const m=sw.due.filter(x=>x.mine), o=sw.due.filter(x=>!x.mine); return 'Tagged out but due back, so each game counts '+Math.round(100*RET_PCT)+' percent from the day the news has him back, '+[m.length?f(m)+' for you':'',o.length?f(o)+' for '+oppName:''].filter(Boolean).join(' and ')+'.'; };
+  const m=sw.due.filter(x=>x.mine), o=sw.due.filter(x=>!x.mine); return 'Tagged out but due back, so he counts as playing from the day the news has him back, '+[m.length?f(m)+' for you':'',o.length?f(o)+' for '+oppName:''].filter(Boolean).join(' and ')+'.'; };
 function thisWeek(ctx){
   if(!ctx.opp || !ctx.ros[ctx.opp] || !ctx.ros[ME]) return null;
   const me=weekProj(ctx,weekRos(ctx,ME),ME,ctx.days,ctx.act), op=weekProj(ctx,weekRos(ctx,ctx.opp),ctx.opp,ctx.days,ctx.act);
@@ -1025,7 +1029,7 @@ function thisWeek(ctx){
    Every finished week is checked. The Monday calls for all five matchups in the league are compared with the final scores in data/results.json, and one
    factor is fitted that makes the chances as sure as they have really been. While there are few results the factor is held close to 1 */
 // CALV is the code version. The past week checks are kept in this browser under it, so change it with any change to how players are projected
-const CALV='26.49', CALKEY='ncw_cal_'+CALV, CAL0=90;
+const CALV='26.51', CALKEY='ncw_cal_'+CALV, CAL0=90;
 // the checks of older versions are cleared from this browser, so the keys do not pile up
 try{ Object.keys(localStorage).filter(k=>/^ncw_cal_/.test(k) && k!==CALKEY).forEach(k=>localStorage.removeItem(k)); }catch(e){}
 let CAL={s:1,fit:1,n:0,weeks:[],hit:0,calls:0,cat:[],weak:[]}, WK0=null;
@@ -1849,7 +1853,7 @@ function pickupWhy(ctx,pk,r){
   const mv=catMoves(r.dc,1.5); const a=[];
   const wkPlain=wkWord==='this week'?'this week':wkWord, w0=pc(pk.base.winCal), w1=pc(pWin5(calP(r.pr))), backIn=!!(r.away && pk.week && p.backDay && p.backDay<=pk.week.end);
   let s1;
-  if(r.away){ s1=(backIn?'He is due back '+wkPlain+(r.drop?', so each of his games from '+nice(p.backDay)+' counts '+Math.round(100*RET_PCT)+' percent. ':'. He is scored as a stash, so no games are counted for him yet. '):'He does not play '+wkPlain+'. ')+(r.drop && w0!==w1?'Dropping '+r.drop.name+' for him moves your chance to beat '+oppName+' from '+w0+' to '+w1+' percent.':'Your chance to beat '+oppName+' stays at '+w0+' percent.'); }
+  if(r.away){ s1=(backIn?'He is due back '+wkPlain+(r.drop?', so his games from '+nice(p.backDay)+' count like a healthy player. ':'. He is scored as a stash, so no games are counted for him yet. '):'He does not play '+wkPlain+'. ')+(r.drop && w0!==w1?'Dropping '+r.drop.name+' for him moves your chance to beat '+oppName+' from '+w0+' to '+w1+' percent.':'Your chance to beat '+oppName+' stays at '+w0+' percent.'); }
   else { s1='Your chance to beat '+oppName+' '+wkWord+' goes from '+w0+' to '+w1+' percent on normal scoring.';
     if(mv.up.length) s1+=' He helps most in '+listWords(mv.up.slice(0,3))+'.'; if(mv.dn.length) s1+=' It costs a little in '+listWords(mv.dn.slice(0,2))+'.'; }
   s1+=' Over the rest of the season, counted the way your plan counts cats, your average week moves '+(r.gR>=0?'up ':'down ')+Math.abs(r1(r.gR))+' points'+(r.drop?' with '+r.drop.name+' dropped':'')+'.';
@@ -2903,7 +2907,7 @@ function summary(){
   const c=CTX, me=RACE.rows.find(r=>r.tid===ME), o=[], pl=planOf(), pt=planTable(c,pl), nm=a=>a.map(p=>p.name).join(' and '), cl=a=>a.map(x=>CATS[x]).join(' ');
   o.push('scan '+c.scan.at+', week '+c.wk.n+' vs '+((c.teams[c.opp]||{}).name||'none'));
   if(D.live) o.push('your roster was set by hand at '+D.live.at+(D.live.added.length?', added '+D.live.added.map(i=>(c.U[i]||{}).name||i).join(' and '):'')+(D.live.dropped.length?', dropped '+D.live.dropped.map(i=>(c.U[i]||{}).name||i).join(' and '):''));
-  if(WK){ const ln=leadNow(c); o.push('week win chance '+pc(WK.win)+' percent'+(WK0?', Monday call '+pc(WK0.win)+' percent':'')+', on track for '+WK.fav+' of 9 cats by Sunday'+(ln?', leading '+ln.lead+' of 9 right now':'')+', cat chances '+WK.probs.map((p,i)=>CATS[i]+' '+pc(p)).join(', ')+', '+(CAL.n?'checked against '+CAL.n+' past cat results, factor '+CAL.s.toFixed(2)+((CAL.weak||[]).length?', weak cats '+CAL.weak.map(x=>x.c).join(' '):''):'no past weeks checked yet')+(WK.swing && WK.swing.who.length?', one injury call moves it between '+pc(WK.swing.lo)+' and '+pc(WK.swing.hi)+' percent, most on '+WK.swing.who.map(x=>x.name).join(' and '):'')+(WK.swing && WK.swing.due.length?', counted from a return date at '+Math.round(100*RET_PCT)+' percent a game '+WK.swing.due.map(x=>x.name+' '+x.day+(x.mine?' mine':' theirs')).join(' and '):'')); } else o.push('no matchup found for this week');
+  if(WK){ const ln=leadNow(c); o.push('week win chance '+pc(WK.win)+' percent'+(WK0?', Monday call '+pc(WK0.win)+' percent':'')+', on track for '+WK.fav+' of 9 cats by Sunday'+(ln?', leading '+ln.lead+' of 9 right now':'')+', cat chances '+WK.probs.map((p,i)=>CATS[i]+' '+pc(p)).join(', ')+', '+(CAL.n?'checked against '+CAL.n+' past cat results, factor '+CAL.s.toFixed(2)+((CAL.weak||[]).length?', weak cats '+CAL.weak.map(x=>x.c).join(' '):''):'no past weeks checked yet')+(WK.swing && WK.swing.who.length?', one injury call moves it between '+pc(WK.swing.lo)+' and '+pc(WK.swing.hi)+' percent, most on '+WK.swing.who.map(x=>x.name).join(' and '):'')+(WK.swing && WK.swing.due.length?', counted as back and playing from a return date '+WK.swing.due.map(x=>x.name+' '+x.day+(x.mine?' mine':' theirs')).join(' and '):'')); } else o.push('no matchup found for this week');
   o.push('average week '+pc(c.base[ME].week)+' percent, rank '+me.pos+' of 10 by strength, top four chance '+pc(me.top4)+' percent, cat record '+(me.rec.w||0)+' wins '+(me.rec.l||0)+' losses'+(me.rec.t?' '+me.rec.t+' ties':'')+', about '+r0(me.wins)+' cat wins by week 18');
   o.push('plan'+(pl.start?'':' (changed)')+', locks '+cl(pl.lock)+', build pool '+cl(pl.build)+', punt '+(cl(pl.punt)||'none')+', plan cats on target '+pt.hit+' of '+pt.of+', plan week '+pc(pt.week)+' percent'+(pt.risk.length?', locks at risk '+cl(pt.risk.map(r=>r.c)):'')+(TR.lead?', leading route '+cl(TR.lead):''));
   o.push('adds left for week '+c.wk.n+' '+c.addsNow+(PK.week && PK.week.n!==c.wk.n?', pickups below are scored for week '+PK.week.n+' which has '+PK.adds+' adds left':', pickups below are scored for week '+c.wk.n)+', waiver spot '+((c.teams[ME]||{}).waiver||'unknown')+(PK.ilMove&&!PK.free?', IL move open for '+PK.ilMove.name:'')+(PK.free?', open roster spots '+PK.free:''));
