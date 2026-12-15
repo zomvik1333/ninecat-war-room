@@ -17,6 +17,22 @@ Live site at https://ninecatwarroom.vercel.app
 * Six small extra files in data. plan.json is the season plan for every device, news.json holds injury facts and hand written news tags, ages.json holds player ages, josh_live.json holds Josh's newest ranks, starts.json holds the first scan of each fantasy week for the Monday call and results.json holds the final score of every matchup in every finished week. The tab still works if any of them is missing.
 * vercel.json lets the scanner read the data files from the live site.
 * scan/fetch-games.js reads ESPN box scores into data/games.json each night, numbers only.
+* scan/fetch-history.js reads every box score of last season and this season into data/history.json, numbers only, for the trend graphs.
+
+## Version 26.52 (branch main), Dec 15 2026, minutes and output a minute read apart
+
+Vikas, Dec 15 2026. He asked that every player be judged on two things apart, is his playing time going up or down, and is he doing more or less with each minute, against this season and last season, so he can tell a real rise from a hot streak and a bad stretch from a real drop. He asked for it in the team ranking, the pickups, the drops and the trade engine.
+
+* New scan/fetch-history.js reads every box score of last season and this season from ESPN into data/history.json, numbers only. After the first run it reads only new days. Run it in the nightly scan after fetch-games.js
+* The projection is now minutes times output a minute (trendLine). Minutes for a player worth 0 or more use the season at 35 percent and the 30, 14 and 7 day windows at 30, 20 and 15, pulled toward last season as before. For a player under 0 minutes follow his recent games far more (10, 20, 35, 35). Output a minute uses the same windows, each pulled toward the season by how few minutes it holds, and a bad stretch on the same minutes counts its short windows at 30 percent, a hot streak at half. Last season's rate is mixed in as before, twice as long for a player under 0
+* A replay of every other day from Nov 16 to Dec 7, each player projected from only the games before that day and checked against his next 7 days, gave a smaller error than 26.51 for every group, all players 16.07 against 16.47, players worth 0 or more 21.47 against 21.59, players worth 3 or more 30.04 against 30.38 (squared value a game)
+* Every player gets a trend label (trendOf), rising, hot, efficient small role, steady, bad stretch, losing minutes, or more minutes output down, from his minutes and value for 30 minutes over last season, this season and his last 10, 5 and 3 games
+* Pickups. A player losing minutes, hot on the same minutes or a fill in is never called Keep long term, a long term add read that way is capped at 64 (49 when losing minutes), and losing minutes can never be Must add. The card shows the trend of the add and of the drop
+* Drops. A bad stretch with his minutes intact is not a slump and is not dropped for a stream unless he is on the droppable list. Losing minutes counts as a slump reason
+* Trades. Cards show buying low, selling low, selling a riser, hot streak and losing minutes. checkOffer returns the trend of every player on both sides
+* Team page. A Trends box with minutes and value for 30 minutes for his players, a graph of every game of both seasons, and a watch list of free agents. The nightly summary carries the watch list and his own trends
+* CALV is 26.52 so the past week checks are worked out again
+* Fallback branch fallback-v26-51-before-trend holds 26.51
 
 ## Version 26.51 (branch main), Dec 8 2026, a hurt player with a return date is counted as back
 
