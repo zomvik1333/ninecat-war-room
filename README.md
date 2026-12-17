@@ -19,6 +19,14 @@ Live site at https://ninecatwarroom.vercel.app
 * scan/fetch-games.js reads ESPN box scores into data/games.json each night, numbers only.
 * scan/fetch-history.js reads every box score of last season and this season into data/history.json, numbers only, for the trend graphs.
 
+## Version 26.53 (branch main), Dec 17 2026, the teammate split
+* Vikas caught it on Day'Ron Sharpe. His last month came mostly while Moritz Wagner was out, and Wagner is a backup, so the fill in check and the built check (which only read teammates with a room value of 30 or more) never looked at him
+* builtRole now has a second pass. It reads every rotation teammate at the same position, 14 or more minutes a game over the games on file, who is out now with a return date ahead or came back in the last five days
+* When the player has three or more games each with and without that teammate, missed games are 30 percent or more of his games, and his line with the teammate is worth at least 1 point less, he is counted lower from the return date the same way as the built check, halfway back to his games with that teammate and at that line in the floor
+* Evidence only. No games together means no cut, and a player who is as good with the teammate is never cut
+* On the Dec 17 data, Diabate for Sharpe fell from a gain of 1.3 to 0.6, and Lopez plus Diabate for Nesmith plus Sharpe from 3.0 to 2.0, with Sharpe flagged behind Wagner from Dec 18 and Nesmith behind Quenton Jackson from Mar 2
+* Fallback branch fallback-v26-52-before-split holds 26.52
+
 ## Version 26.52 (branch main), Dec 15 2026, minutes and output a minute read apart
 
 Vikas, Dec 15 2026. He asked that every player be judged on two things apart, is his playing time going up or down, and is he doing more or less with each minute, against this season and last season, so he can tell a real rise from a hot streak and a bad stretch from a real drop. He asked for it in the team ranking, the pickups, the drops and the trade engine.
