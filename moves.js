@@ -1035,7 +1035,7 @@ function thisWeek(ctx){
    Every finished week is checked. The Monday calls for all five matchups in the league are compared with the final scores in data/results.json, and one
    factor is fitted that makes the chances as sure as they have really been. While there are few results the factor is held close to 1 */
 // CALV is the code version. The past week checks are kept in this browser under it, so change it with any change to how players are projected
-const CALV='26.52', CALKEY='ncw_cal_'+CALV, CAL0=90;
+const CALV='26.53', CALKEY='ncw_cal_'+CALV, CAL0=90;
 // the checks of older versions are cleared from this browser, so the keys do not pile up
 try{ Object.keys(localStorage).filter(k=>/^ncw_cal_/.test(k) && k!==CALKEY).forEach(k=>localStorage.removeItem(k)); }catch(e){}
 let CAL={s:1,fit:1,n:0,weeks:[],hit:0,calls:0,cat:[],weak:[]}, WK0=null;
@@ -3032,6 +3032,14 @@ function fillRole0(ctx,p){ if(!p || !p.proj) return null; const today=ctx.now&&c
    10 percent lower, 20 at the floor. This is a number, not a stop. The deal is scored with the lower line and shows a chip. The players he sends keep their
    lines, so the gain never leans his way, and the card says when he would be selling ahead of a teammate's return */
 const BUILT_RV=30, BUILT_SHARE=0.6, BUILT_MIN_G=5;
+/* Vikas, Dec 17 2026, version 26.53. The teammate split. He caught it on Day'Ron Sharpe, whose last month came mostly while Moritz Wagner was out.
+   Wagner is a backup, not a starter, so neither the fill in check nor the built check above looked at him (they only read teammates with a room
+   value of 30 or more and a 60 percent share of missed games). This second pass reads every rotation teammate at his position, 14 or more minutes a game
+   over the games on file, who is out now with a return date ahead or came back in the last five days. When this player has three or more games each
+   with and without that teammate, missed games make up 30 percent or more of his games, and his line with the teammate is worth at least 1 point less
+   than his line without him, he is counted lower from the return date exactly like the built check, halfway back to his games with that teammate
+   and at that line in the floor. Evidence only, no games together means no cut */
+const SPLIT_MIN=14, SPLIT_SHARE=0.3, SPLIT_GAP=1.0, SPLIT_G=3;
 let BRW=null, BRC={};
 function builtRole(ctx,p){ if(!ctx || !p || !p.proj || !p.team) return null; if(BRW!==ctx){ BRW=ctx; BRC={}; } if(BRC[p.id]!==undefined) return BRC[p.id];
   const today=ctx.now && ctx.now.date, GP=D.games && D.games.p; let out=null;
@@ -3043,12 +3051,17 @@ function builtRole(ctx,p){ if(!ctx || !p || !p.proj || !p.team) return null; if(
       const hits=[]; (BRC.__team[p.team]||[]).forEach(q=>{ if(q===p || !(q.pos||[]).some(x=>(p.pos||[]).indexOf(x)>=0)) return; const qd=new Set(rows(q.id).map(x=>x[0])), withQ=mine.filter(x=>qd.has(x[0]));
         if(q.ret && q.ret>today && !q.retLapsed){ if(mine.filter(x=>!qd.has(x[0])).length/mine.length>=BUILT_SHARE) hits.push({q,from:q.ret,kind:'out',withQ}); }
         else if(!q.status && !hurt(q) && rec.length>=4 && sea && w14 && w14.avg.mp>=1.10*sea){ const last=[...qd].sort().pop(); if(last && last>=addDays(GLDAY,-5) && rec.filter(x=>!qd.has(x[0])).length/rec.length>=BUILT_SHARE) hits.push({q,from:today,kind:'back',withQ}); } });
+      if(!BRC.__mates){ BRC.__mates={}; Object.values(ctx.U).forEach(q=>{ if(!q.team) return; const r=rows(q.id); if(r.length>=SPLIT_G && r.reduce((u,x)=>u+x[1],0)/r.length>=SPLIT_MIN) (BRC.__mates[q.team]||(BRC.__mates[q.team]=[])).push(q); }); }
+      (BRC.__mates[p.team]||[]).forEach(q=>{ if(q===p || hits.some(h=>h.q===q) || !(q.pos||[]).some(x=>(p.pos||[]).indexOf(x)>=0)) return; const qd=new Set(rows(q.id).map(x=>x[0])), withQ=mine.filter(x=>qd.has(x[0])), noQ=mine.filter(x=>!qd.has(x[0]));
+        if(withQ.length<SPLIT_G || noQ.length<SPLIT_G || noQ.length/mine.length<SPLIT_SHARE || valOf(avgOf(withQ))>valOf(avgOf(noQ))-SPLIT_GAP) return;
+        if(q.ret && q.ret>today && !q.retLapsed) hits.push({q,from:q.ret,kind:'out',withQ,split:true});
+        else if(!q.status && !hurt(q)){ const last=[...qd].sort().pop(); if(last && last>=addDays(GLDAY,-5)) hits.push({q,from:today,kind:'back',withQ,split:true}); } });
       if(hits.length){ hits.sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:(b.q.rv||0)-(a.q.rv||0)); const h=hits[0], pr0=priorOf(p.name), real=!!(p.prior && pr0 && pr0[0]>=20);
         const ref=h.withQ.length>=3?avgOf(h.withQ):(real?p.prior:null), src=h.withQ.length>=3?'games':(real?'last':'none'); let cut=null, low=null;
         if(!ref){ cut=scaleLine(p.proj,0.9); low=scaleLine(p.proj,0.8); }
         else if(valOf(ref)<valOf(p.proj)){ cut=mixLine(p.proj,ref,0.5); low=ref; }
         else if(ref.mp>0 && ref.mp<0.95*p.proj.mp){ const r=ref.mp/p.proj.mp; cut=scaleLine(p.proj,(1+r)/2); low=scaleLine(p.proj,r); }
-        if(cut) out={built:true,kind:h.kind,from:h.from,who:hits.filter(x=>x.from===h.from).map(x=>x.q),cut,low,src,n:h.withQ.length}; } } }
+        if(cut) out={built:true,split:!!h.split,kind:h.kind,from:h.from,who:hits.filter(x=>x.from===h.from).map(x=>x.q),cut,low,src,n:h.withQ.length}; } } }
   BRC[p.id]=out; return out; }
 const builtRow=x=>({name:x.p.name,behind:listWords(x.r.who.map(q=>q.name)),from:x.r.from,kind:x.r.kind,src:x.r.src});
 function builtWords(f){ if(!f) return ''; let s='';
