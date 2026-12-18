@@ -20,6 +20,14 @@ const LEGEND=new Set(['lebron james','stephen curry','kevin durant','giannis ant
 // players who are never traded or dropped, and players held from trades until a date. These are the defaults. data/plan.json can replace them without a code change
 const NEVER=new Set(['kyrie irving']);
 const HOLD={'cameron boozer':'2027-01-15'};
+/* Vikas, Dec 18 2026, version 26.54. Two block lists in data/plan.json.
+   noOffer, players he will not offer in a trade right now (Kevin Porter Jr., held by choice). Unlike hold it needs no end date and it does not touch the drop rules.
+   noDeal, managers he cannot deal with right now, by team id. Each entry may carry until, a day, and why. With no until the block stays until the entry is taken out.
+   A blocked player or manager leaves the Best trades list, the manager searches and the pivots. checkOffer still scores the deal and names the block as a stop */
+const NOOFFER={}, NODEAL={};
+const blockOn=(u,today)=>!u || !today || today<=u;
+const noOffer=(p,today)=>{ const k=B.nkey(p.name); return (k in NOOFFER) && blockOn(NOOFFER[k],today); };
+const noDealT=(o,today)=>{ const k=String(o); return (k in NODEAL) && blockOn(NODEAL[k],today); };
 const TRADELAG=2;
 const REPL_LINE={mp:22,fgm:3.2,fga:7.2,ftm:1.2,fta:1.6,tpm:1.0,pts:8.6,reb:3.6,ast:2.0,stl:0.7,blk:0.4,to:1.1};
 const PALIAS={'nic claxton':'nicolas claxton','alex sarr':'alexandre sarr','bub carrington':'carlton carrington','herb jones':'herbert jones','cam johnson':'cameron johnson','bones hyland':'nahshon hyland','gg jackson':'gregory jackson','moe wagner':'moritz wagner'};
@@ -393,7 +401,10 @@ const outYet=(p,day)=>!!(p.ret && day && day<p.ret);
    this a returning player counted 60 percent a game, which read the other team lighter than it could turn out. Lineups never came into it, each team's best
    ten are picked from the whole roster every day, so a player parked on the bench or in IL is counted the day he can play */
 const RET_PCT=0.96;
-const pNow=(p,day)=>outYet(p,day)?0:isOut(p)?(p.backDay && day && day>=p.backDay?RET_PCT:0):isIL(p)?0:!p.status?0.96:/^P$/i.test(p.status)?0.9:isDoubt(p)?0.25:isGTD(p)?0.75:0.6;
+/* Vikas, Dec 18 2026, version 26.54. The same rule now covers every tag, not only out. A player tagged questionable, doubtful or day to day whose news gives
+   a return date sits before that date and counts as playing from it. Curry was questionable on Dec 18 with that day as his return date and counted 60 percent,
+   which read the week 66 where the rule says 61. A tagged player with no return date keeps the old shares, and a player on IL with no out tag still counts zero */
+const pNow=(p,day)=>outYet(p,day)?0:isOut(p)?(p.backDay && day && day>=p.backDay?RET_PCT:0):isIL(p)?0:!p.status?0.96:/^P$/i.test(p.status)?0.9:(p.tagBack && day)?(day>=p.tagBack?RET_PCT:0):isDoubt(p)?0.25:isGTD(p)?0.75:0.6;
 // Pickups take a further cut for a tag, for the risk that the add is wasted while he sits. It is the cut for a one week stream. A keep takes half of it.
 // A tag this code does not know is cut like questionable. Probable and out take none. Out is handled by the return date instead
 const tagCut=p=>!p.status||/^P$/i.test(p.status)||isOut(p)?0:isDoubt(p)?0.60:isGTD(p)?0.10:0.25;
@@ -431,7 +442,9 @@ function loadDepth(){ DP=null; const d=D.depth; if(!d || typeof d!=='object' || 
 // a team whose own chart is more than 10 days old is not used, even when the file itself is fresh
 const teamFresh=code=>{ const d=DP && DP.td && DP.td[code]; if(!isDay(d)) return true; const age=(Date.parse(etParts(nowDate()).date+'T12:00:00Z')-Date.parse(d+'T12:00:00Z'))/864e5; return age<=DFRESH; };
 const depthOf=id=>{ const a=DP && DP.p[id]; return Array.isArray(a) && Number.isInteger(a[1]) && a[1]>=0 && teamFresh(a[0])?{t:a[0],s:a[1],was:Number.isInteger(a[2])?a[2]:null,since:isDay(a[3])?a[3]:null}:null; };
-const hurt=p=>!!(p.ret || isOut(p) || isIL(p));
+// Vikas, Dec 18 2026, version 26.54. An IL slot is a fantasy roster spot, not an NBA injury. A player parked there counts as hurt only while he still carries
+// a tag or the news lists him, so a healthy player on someone's IL no longer turns his NBA backup into a fill in (Conley for Derrick White on Dec 18)
+const hurt=p=>!!(p.ret || isOut(p) || (isIL(p) && (!!p.status || !!(p.news && p.news.st))));
 // the line a player brings on one day. A backup who steps in for an injured starter brings his bigger line on the days before that starter is due back
 const lineOn=(p,day)=>(p.fill && day && day<p.fill.until)?p.fill.line:p.proj;
 /* the next man up. When a starter is out, the first healthy player behind him at that position who is not a starter somewhere else takes about half
@@ -869,6 +882,9 @@ function build(scan,opt){
     // version 26.46. The day the news has a hurt player back in games, used by the week forecast for a player Yahoo still tags out. Today or later is taken as it
     // stands. A date that passed in the last week with the news still listing him means he is due any day, so he counts from tomorrow
     { const n=p.news; p.backDay=null; if(n && (n.st==='Out' || n.st==='Day-To-Day') && n.ret){ if(n.ret>=today0) p.backDay=n.ret; else if((Date.parse(today0+'T12:00:00Z')-Date.parse(n.ret+'T12:00:00Z'))/864e5<=LAPSE_DAYS) p.backDay=addDays(today0,1); } }
+    // 26.54. The day the news has a tagged player back, for a tag that is not out. Only a date that is today or still ahead counts. A date that has passed with the
+    // tag still on says nothing, so he keeps the usual share for his tag
+    { const n=p.news; p.tagBack=(n && (n.st==='Out' || n.st==='Day-To-Day') && n.ret && n.ret>=today0)?n.ret:null; }
     // a hand written note from before opening night is preseason context. It keeps its words on the card but no longer moves a score
     { const L0=D.league && Array.isArray(D.league.weeks) && D.league.weeks[0] && D.league.weeks[0].start; if(p.news && p.news.tagAt && L0 && p.news.tagAt<L0 && today0>=L0) p.news.pre=true; }
     p.jl=jlOf(p.name); p.jr=p.jl?p.jl.rank:null;
@@ -911,7 +927,14 @@ function build(scan,opt){
   { const sday=(()=>{ const t=Date.parse(ctx.scan.at); return isFinite(t)?etParts(new Date(t)).date:''; })(), most={}, tg={};
     Object.values(ctx.U).forEach(p=>{ const s=ctx.scan.stats&&ctx.scan.stats[p.id], g=s?(s[1]||0):0; if(g>(most[p.team]||0)) most[p.team]=g; });
     Object.keys(most).forEach(t=>{ const sc=D.sched&&D.sched.games&&Array.isArray(D.sched.games[t])?D.sched.games[t]:null, n=sc&&sday?sc.filter(d=>d<sday).length:0; tg[t]=n>0?n:most[t]; });
+    /* Vikas, Dec 18 2026, version 26.54. One closed absence is counted once. The share used to be games played over every team game of the season, so a player who
+       signed late or sat out one long injury read as a part time player for good (Porter 46 percent, Harris 53), fell out of the counted 15, and every deal that
+       sent him cost nothing. data/avail.json now gives games played and missed from the box scores. Games before his first game count as one closed run, 10 at
+       most, and every closed run of 3 or more missed games counts half, the same half an absence already gets while he is still out, so the number no longer
+       drops on the day he comes back. Scattered missed games count in full. The file is used only when it is within 3 days of the scan */
+    const AVL=(D.avail && D.avail.p && isDay(D.avail.day) && sday && Math.abs((Date.parse(D.avail.day+'T12:00:00Z')-Date.parse(sday+'T12:00:00Z'))/864e5)<=3)?D.avail.p:null;
     Object.values(ctx.U).forEach(p=>{ const s=ctx.scan.stats&&ctx.scan.stats[p.id], gp=s?(s[1]||0):0; if(!(gp>=1) || !isFinite(p.av)) return;
+      { const a=AVL && AVL[p.id]; if(Array.isArray(a) && a[0]>=1){ const g=a[0], pre=a[1]||0, lg=a[2]||0, sh=a[3]||0, tr=a[4]||0, n=g+pre+lg+sh+tr, share=clamp((g+0.5*(pre+lg)+((p.ret||isOut(p))?0.5*tr:0))/n,0.3,1), K1=(pre+lg+sh+tr)===0?15:25; p.av0=p.av; p.av=clamp((p.av*K1+share*n)/(K1+n),0.45,0.96); p.avSrc='avail'; return; } }
       const tgN=Math.max(gp,tg[p.team]||gp), miss=tgN-gp, share=clamp((p.ret||isOut(p))?(gp+0.5*miss)/tgN:gp/tgN,0.3,1);
       // Vikas, Nov 4 2026. A player who has played every one of his team's games has shown he is healthy, so his record counts faster, like 15 games of the old guess instead of 25
       const K0=miss===0?15:25; p.av0=p.av; p.av=clamp((p.av*K0+share*tgN)/(K0+tgN),0.45,0.96); }); }
@@ -1012,22 +1035,54 @@ function weekSwing(ctx,base){
     const winOf=(a,b)=>pWin5(calP(catProbs(a,b,ctx.u,ctx.up)));
     const who=[], due=[]; let lo=base.win, hi=base.win;
     [ME,opp].forEach(t=>ros[t].forEach(u=>{ if(!u.proj || u._old) return; const dd=days.filter(d=>playsOn(u.team,d) && !(u._from && d<u._from)); if(!dd.length) return;
-      const part=dd.filter(d=>{ const q=pNow(u,d); return q>0 && (q<0.95 || (isOut(u) && !!u.backDay)); }); if(!part.length) return; // 26.51, a returning player counts in full now, he is still tried both ways
-      if(isOut(u) && u.backDay) due.push({name:u.name,mine:t===ME,day:u.backDay,g:part.length});
+      const part=dd.filter(d=>{ const q=pNow(u,d); return q>0 && (q<0.95 || (isOut(u)?!!u.backDay:!!u.tagBack)); }); if(!part.length) return; // 26.51, a returning player counts in full now, he is still tried both ways
+      if(isOut(u)?!!u.backDay:(!!u.tagBack && !/^P$/i.test(u.status||''))) due.push({name:u.name,mine:t===ME,day:isOut(u)?u.backDay:u.tagBack,g:part.length});
       const run=v=>{ const T=weekProj(ctx,ros[t],t,days,ctx.act,(p,day)=>p.id===u.id?(pNow(p,day)>0?v:0):pNow(p,day)); return t===ME?winOf(T,proj[opp]):winOf(proj[ME],T); };
       const a=run(0.96), b=run(0), l=Math.min(a,b), h=Math.max(a,b); lo=Math.min(lo,l); hi=Math.max(hi,h); who.push({name:u.name,mine:t===ME,d:h-l}); }));
     who.sort((a,b)=>b.d-a.d);
     return {lo,hi,who:who.filter(x=>x.d>=0.02).slice(0,3),due};
   }catch(e){ return null; } }
+/* Vikas, Dec 18 2026, version 26.54. The lineup helper. The week forecast seats each day's best ten by overall value and never looks at which cats are still
+   open against this opponent. For every day left where more players have a game than the lineup can seat, this tries every legal way to sit the extras and keeps
+   the one with the best chance to win the week, which is driven by the cats still in play. Days are settled in order, each on top of the days before it.
+   It names who to start and who to sit, with the week chance for that call and for the plain by value call. Read only, nothing on the site changes its numbers */
+function lineupHelp(ctx){ ctx=ctx||CTX; if(!ctx || !ctx.opp || !ctx.ros[ME] || !ctx.ros[ctx.opp] || !ctx.now) return null; if(ctx._lu) return ctx._lu;
+  const first=ctx.now.hour>=19?addDays(ctx.now.date,1):ctx.now.date, days=(ctx.days||[]).filter(d=>d>=first), ros=weekRos(ctx,ME), sit={};
+  const op=weekProj(ctx,weekRos(ctx,ctx.opp),ctx.opp,ctx.days,ctx.act), prob=(p,day)=>(sit[day] && sit[day].has(p.id))?0:pNow(p,day);
+  const run=()=>{ const me=weekProj(ctx,ros,ME,ctx.days,ctx.act,prob), pr=calP(catProbs(me,op,ctx.u,ctx.up)); return {win:pWin5(pr),pr}; };
+  const base=run(), out={base:base.win,inPlay:[],days:[]}; base.pr.forEach((p,c)=>{ if(p>=0.2 && p<=0.8) out.inPlay.push(CATS[c]); });
+  for(const day of days){
+    const play=ros.filter(p=>p.proj && !p._old && playsOn(p.team,day) && pNow(p,day)>0 && !(p._from && day<p._from)).sort((a,b)=>b.val-a.val);
+    const row={day,n:play.length,start:[],sit:[],byValue:[],win:null,winByValue:null}; out.days.push(row); if(!play.length) continue;
+    const seated=lineup(play.map(p=>Object.assign({},p))).map(p=>p.id), dflt=play.filter(p=>seated.indexOf(p.id)<0); row.byValue=dflt.map(p=>p.name);
+    if(!dflt.length){ row.start=play.map(p=>p.name); continue; }
+    const k=dflt.length, idx=[]; let tried=0; sit[day]=new Set(dflt.map(p=>p.id)); const dv=run(); row.winByValue=dv.win; let best={win:dv.win,s:sit[day]};
+    const rec=i0=>{ if(idx.length===k){ const s=new Set(idx.map(i=>play[i].id)), rest=play.filter(p=>!s.has(p.id)).map(p=>Object.assign({},p)); if(lineup(rest).length<rest.length) return; sit[day]=s; const r=run(); tried++; if(r.win>best.win+1e-9) best={win:r.win,s}; return; }
+      for(let i=i0;i<play.length && tried<=4000;i++){ idx.push(i); rec(i+1); idx.pop(); } };
+    rec(0); row.cut=tried>4000; sit[day]=best.s; row.win=best.win; row.sit=play.filter(p=>best.s.has(p.id)).map(p=>p.name); row.start=play.filter(p=>!best.s.has(p.id)).map(p=>p.name); }
+  out.win=run().win; ctx._lu=out; return out; }
+const lineupWords=lu=>{ if(!lu) return ''; const d=lu.days.filter(r=>r.sit.length); if(!d.length) return lu.days.length?'Lineup, every player with a game fits on each day left, start them all.':'';
+  return 'Lineup, with '+(lu.inPlay.length?listWords(lu.inPlay)+' still in play':'no cat close')+'. '+d.map(r=>nice(r.day)+' sit '+listWords(r.sit)+' and start the other '+r.start.length+(r.sit.join('|')!==r.byValue.join('|')?' (worth '+r1(100*(r.win-r.winByValue))+' points of week chance over sitting '+listWords(r.byValue)+' by plain value)':'')+(r.cut?' (too many lineups to try them all, best of the first 4000)':'')).join('. ')+'.'; };
 const swingWords=sw=>!sw || !sw.who.length || pc(sw.hi)-pc(sw.lo)<3?'':'One injury call can move it between '+pc(sw.lo)+' and '+pc(sw.hi)+' percent, most on '+listWords(sw.who.map(x=>x.name))+'.';
 const dueWords=(sw,oppName)=>{ if(!sw || !sw.due.length) return ''; const f=a=>listWords(a.map(x=>x.name+' from '+nice(x.day)));
-  const m=sw.due.filter(x=>x.mine), o=sw.due.filter(x=>!x.mine); return 'Tagged out but due back, so he counts as playing from the day the news has him back, '+[m.length?f(m)+' for you':'',o.length?f(o)+' for '+oppName:''].filter(Boolean).join(' and ')+'.'; };
+  const m=sw.due.filter(x=>x.mine), o=sw.due.filter(x=>!x.mine); return 'Tagged but due back, so he counts as playing from the day the news has him back, '+[m.length?f(m)+' for you':'',o.length?f(o)+' for '+oppName:''].filter(Boolean).join(' and ')+'.'; };
 function thisWeek(ctx){
   if(!ctx.opp || !ctx.ros[ctx.opp] || !ctx.ros[ME]) return null;
   const me=weekProj(ctx,weekRos(ctx,ME),ME,ctx.days,ctx.act), op=weekProj(ctx,weekRos(ctx,ctx.opp),ctx.opp,ctx.days,ctx.act);
   const raw=catProbs(me,op,ctx.u,ctx.up), probs=calP(raw);
-  return {me,op,raw,probs,win:pWin5(probs),fav:probs.filter(x=>x>0.5).length,exp:probs.reduce((a,b)=>a+b,0)};
+  const out={me,op,raw,probs,win:pWin5(probs),fav:probs.filter(x=>x>0.5).length,exp:probs.reduce((a,b)=>a+b,0)};
+  // Vikas, Dec 18 2026, version 26.54. A player sitting on IL with no injury tag counts zero in the number above, since he cannot play until he is moved back.
+  // The week with those players activated is worked out apart and shown beside it, never folded in. No drop is counted for the move, the back from IL line has that
+  try{ const park=t=>ctx.ros[t].filter(p=>p.proj && isIL(p) && !p.status && !outYet(p,ctx.now.date) && (ctx.days||[]).some(d=>playsOn(p.team,d) && !outYet(p,d)));
+    const pm=park(ME), po=park(ctx.opp);
+    if(pm.length || po.length){ const act=t=>weekProj(ctx,weekRos(ctx,t),t,ctx.days,ctx.act,(p,day)=>(isIL(p) && !p.status && !outYet(p,day))?0.96:pNow(p,day)), w=(a,b)=>pWin5(calP(catProbs(a,b,ctx.u,ctx.up)));
+      out.park={mine:pm.map(p=>p.name),theirs:po.map(p=>p.name),winMine:pm.length?w(act(ME),op):null,winTheirs:po.length?w(me,act(ctx.opp)):null,winBoth:(pm.length && po.length)?w(act(ME),act(ctx.opp)):null}; } }catch(e){}
+  return out;
 }
+const parkWords=(wk,oppName)=>{ const k=wk&&wk.park; if(!k) return ''; const a=[];
+  if(k.theirs.length) a.push(listWords(k.theirs)+(k.theirs.length===1?' sits':' sit')+' on the IL of '+oppName+' with no injury tag and counts for nothing above. If '+oppName+' moves '+(k.theirs.length===1?'him':'them')+' back the week reads '+pc(k.winTheirs)+' percent.');
+  if(k.mine.length) a.push(listWords(k.mine)+(k.mine.length===1?' sits':' sit')+' on your IL with no injury tag. Moved back with nobody dropped the week reads '+pc(k.winMine)+' percent'+(k.winBoth!=null?', and '+pc(k.winBoth)+' with both sides moved back':'')+'. The back from IL line under Pickups counts the drop.');
+  return a.join(' '); };
 
 /* Vikas, Nov 4 2026. The week forecast, steady and checked against real results.
    It is always a forecast for Sunday night, the live score plus every day left. The Monday call is the same forecast worked out from the first scan of
@@ -1035,7 +1090,7 @@ function thisWeek(ctx){
    Every finished week is checked. The Monday calls for all five matchups in the league are compared with the final scores in data/results.json, and one
    factor is fitted that makes the chances as sure as they have really been. While there are few results the factor is held close to 1 */
 // CALV is the code version. The past week checks are kept in this browser under it, so change it with any change to how players are projected
-const CALV='26.53', CALKEY='ncw_cal_'+CALV, CAL0=90;
+const CALV='26.54', CALKEY='ncw_cal_'+CALV, CAL0=90;
 // the checks of older versions are cleared from this browser, so the keys do not pile up
 try{ Object.keys(localStorage).filter(k=>/^ncw_cal_/.test(k) && k!==CALKEY).forEach(k=>localStorage.removeItem(k)); }catch(e){}
 let CAL={s:1,fit:1,n:0,weeks:[],hit:0,calls:0,cat:[],weak:[]}, WK0=null;
@@ -1113,6 +1168,9 @@ const tierKey=p=>{ const k=B.nkey(p.name); return NEVER.has(k)||TTRADE.has(k)?'t
 // rules from data/plan.json. never and keep are lists of names, hold maps a name to the day the hold ends. A missing or damaged field keeps the default
 function setRules(j){ if(!j || typeof j!=='object') return; Object.keys(TNAME).forEach(k=>delete TNAME[k]); { const tt=(j.tiers && typeof j.tiers==='object' && !Array.isArray(j.tiers))?j.tiers:{}; [tt.trade,tt.float,tt.drop,(j.review && typeof j.review==='object' && !Array.isArray(j.review))?Object.keys(j.review):null].forEach(a=>{ if(Array.isArray(a)) a.forEach(s=>{ if(typeof s==='string' && s.trim()) TNAME[B.nkey(s)]=s.trim(); }); }); } const names=x=>Array.isArray(x)?x.filter(s=>typeof s==='string' && s.trim()).map(s=>B.nkey(s)):null;
   const nv=names(j.never); if(nv){ NEVER.clear(); nv.forEach(k=>NEVER.add(k)); }
+  { const blk=(src,into,key)=>{ Object.keys(into).forEach(k=>delete into[k]); if(!src || typeof src!=='object') return;
+      (Array.isArray(src)?src.map(n=>[n,'']):Object.keys(src).map(n=>[n,src[n]])).forEach(x=>{ const n=(typeof x[0]==='number')?String(x[0]):x[0], v=x[1]; if(typeof n!=='string' || !n.trim()) return; const u=typeof v==='string'?v:(v && typeof v==='object' && typeof v.until==='string'?v.until:''); into[key(n)]=isDay(u)?u:''; }); };
+    blk(j.noOffer,NOOFFER,n=>B.nkey(n)); blk(j.noDeal,NODEAL,n=>String(n).trim()); }
   const kp=names(j.keep); if(kp){ KEEP.clear(); kp.forEach(k=>KEEP.add(k)); }
   if(j.hold && typeof j.hold==='object' && !Array.isArray(j.hold)){ const h={}; Object.keys(j.hold).forEach(n=>{ if(isDay(j.hold[n])) h[B.nkey(n)]=j.hold[n]; }); Object.keys(HOLD).forEach(k=>delete HOLD[k]); Object.assign(HOLD,h); }
   const tr=(j.tiers && typeof j.tiers==='object' && !Array.isArray(j.tiers))?j.tiers:null;
@@ -1138,7 +1196,7 @@ const staleTiers=ctx=>{ const on=new Set(((ctx&&ctx.ros&&ctx.ros[ME])||[]).map(p
 const tierOf=p=>{ const k=pickOf[B.nkey(p.name)]; return !k?'pickup':k<=TIER_TOP?'top':k<=TIER_MID?'mid':'late'; };
 const tierWord=t=>t==='top'?'a top pick':t==='mid'?'a mid round pick':t==='late'?'a late pick':'a waiver pickup';
 const seasonEndOf=()=>{ const L=D.league; const w=L&&Array.isArray(L.weeks)?L.weeks.find(x=>x.n===(L.lastRegularWeek||18)):null; return (w&&w.end)||null; };
-function injClass(ctx,p){ const out=isOut(p)||isIL(p), n=p.news||{}, txt=String((n.note||'')+' '+(n.part||'')), se=seasonEndOf(), ret=p.ret||((n.st==='Out'&&n.ret)?n.ret:null)||p.dtdRet||null;
+function injClass(ctx,p){ const out=isOut(p)||(isIL(p) && hurt(p)), n=p.news||{}, txt=String((n.note||'')+' '+(n.part||'')), se=seasonEndOf(), ret=p.ret||((n.st==='Out'&&n.ret)?n.ret:null)||p.dtdRet||null;
   if(out && (/out for the (rest of the )?season|season[ -]ending/i.test(txt) || (ret && se && ret>se))) return 'season';
   if(!out) return '';
   if(!ret) return 'mid';
@@ -1192,6 +1250,7 @@ function pickups(ctx){
   // no matchup set yet, as in the fantasy playoffs, so measure against the strongest other team
   if(!opp || !ctx.ros[opp]){ opp=Object.keys(ctx.ros).filter(t=>t!==ME).sort((a,b)=>ctx.base[b].week-ctx.base[a].week)[0]||null; standIn=!!opp; }
   const out={list:[],note:'',adds:addsLeft(ctx,ctx.pwk),free:0,ilMove:null,week:ctx.pwk,opp,standIn};
+  out.outNoDate=ctx.avail.filter(p=>p.proj && isOut(p) && !p.ret && !p.backDay).sort((a,b)=>b.val-a.val).map(p=>p.name);
   out.wait=Math.round((new Date(ctx.addDay+'T12:00:00Z')-new Date(ctx.now.date+'T12:00:00Z'))/864e5);
   if(!opp || !days.length){ out.note='No games left to add for.'; return out; }
   const active=mine.filter(p=>!isIL(p)); out.free=Math.max(0,15-active.length);
@@ -1231,7 +1290,9 @@ function pickups(ctx){
   const rosLift=(inP,outP)=>{ const a=rosOne(inP,outP); if(!inP) return a; const k=outP?outP.id:''; let b=sitR.get(k); if(!b){ b=rosOne(null,outP); sitR.set(k,b); } const sg=Math.min(0,b.g); return sg>a.g+1e-9?{g:sg,ds:b.g<=0?b.ds:b.ds.map(()=>0),sat:true}:a; };
   // a player who is out can still be worth keeping, but only when the news gives a return date. He is never a stream
   const mineGone=myRecentDrops(ctx);
-  const cands=ctx.avail.filter(p=>p.proj && p.team && (!isOut(p) || p.ret) && !mineGone.has(p.id));
+  // 26.54. An out player whose return date is today, or passed in the last week, or whose news lists him day to day, has a day back (backDay) but no date still ahead.
+  // He used to be left off the list (7 available players on Dec 18). Only an out player with no date at all is left off now, and those are named in outNoDate
+  const cands=ctx.avail.filter(p=>p.proj && p.team && (!isOut(p) || p.ret || p.backDay) && !mineGone.has(p.id));
   const openSpot=out.free>0 || !!out.ilMove;
   // an IL spot nobody is using or about to use, counting every out player of yours who is not on IL yet. An out free agent goes there, so nothing is dropped until he is back.
   // Failing that, an open roster spot or a pending IL move of your own lets you add him without a drop for now
@@ -1344,7 +1405,9 @@ function waivers(ctx){
   const lift=(inP,outP)=>{ const a=liftOne(inP,outP); if(!inP) return a; const k=outP?outP.id:''; let b=sitW.get(k); if(!b){ b=liftOne(null,outP); sitW.set(k,b); } const sg=Math.min(0,b.g); return sg>a.g+1e-9?{g:sg,ds:b.g<=0?b.ds:b.ds.map(()=>0),sat:true}:a; };
   // the newest drop of each player in the league's transaction lines, which come newest first
   const by={}; (ctx.scan.tx||[]).forEach(t=>String(t[2]||'').split(',').forEach(x=>{ if(x[0]==='-'){ const id=x.slice(1); if(!by[id]) by[id]={team:String(t[1]),day:String(t[0])}; } }));
-  const cands=ctx.avail.filter(p=>p.proj && p.team && (!isOut(p) || p.ret) && !mineGone.has(p.id));
+  // 26.54. An out player whose return date is today, or passed in the last week, or whose news lists him day to day, has a day back (backDay) but no date still ahead.
+  // He used to be left off the list (7 available players on Dec 18). Only an out player with no date at all is left off now, and those are named in outNoDate
+  const cands=ctx.avail.filter(p=>p.proj && p.team && (!isOut(p) || p.ret || p.backDay) && !mineGone.has(p.id));
   const rows=[];
   for(const c of cands){
     let best=null;
@@ -1459,7 +1522,7 @@ function tradeEnv(ctx,pl){
   // league sees it, and not turned into a pivot. The plan keeps judging cats by win chance. (A production guard was tried here and taken out on his word the same night)
   const myTm=scaleT(seasonTotals(ctx,ME,[],[]),1/ctx.tweeks);
   // Vikas, Nov 5 2026, version 26.13. A player of his who is out, on IL or waiting on a return date is never offered. Tatum is trade only and is not sold while hurt
-  const mine=ctx.ros[ME].filter(p=>p.proj && !hurt(p) && !NEVER.has(B.nkey(p.name)) && !(HOLD[B.nkey(p.name)] && today<HOLD[B.nkey(p.name)]));
+  const mine=ctx.ros[ME].filter(p=>p.proj && !hurt(p) && !NEVER.has(B.nkey(p.name)) && !(HOLD[B.nkey(p.name)] && today<HOLD[B.nkey(p.name)]) && !noOffer(p,today) && !isIL(p));
   return {today,pt,routes,w,v0,per0,fav0,basePlan,basePiv,guard,hit,shapeOk,mine,spotV:0,pin:'',myTm};
 }
 // An open roster spot is worth something on its own, and you can open one any day by dropping your least useful player for a streamer.
@@ -1575,7 +1638,7 @@ function trades(ctx,done,live){
   const pl=planOf(), env=tradeEnv(ctx,pl), {pt,routes,per0,basePlan,guard,hit}=env;
   const res={list:[],pivots:[],routes:[],alt:[],count:0,kept:0,hidden:0,pass:0,base:ctx.base[ME],plan:pl,pt,how:''}; const L=D.league;
   if(L.tradeDeadline && env.today>L.tradeDeadline){ res.note='The trade deadline has passed.'; done(res); return; }
-  const opps=Object.keys(ctx.ros).filter(t=>t!==ME);
+  const opps=Object.keys(ctx.ros).filter(t=>t!==ME && !noDealT(t,env.today));
   const W={}; Object.keys(ctx.ros).forEach(t=>W[t]=oppWeights(ctx,t));
   env.spotV=spotValue(ctx,pl,env); env.pin=(!pl.start && typeof ST.pin==='string')?ST.pin:'';
   let out=[], seen=0, seenBy={};
@@ -1758,7 +1821,7 @@ function trades(ctx,done,live){
           seen+=m.seen; Object.keys(m.seenBy||{}).forEach(x=>{ seenBy[x]=(seenBy[x]||0)+m.seenBy[x]; }); for(const t of m.out){ t.give=t.give.map(id=>ctx.U[id]); t.get=t.get.map(id=>ctx.U[id]); t.cut=t.cut?ctx.U[t.cut]:null; t.myCut=t.myCut?ctx.U[t.myCut]:null; if(t.give.some(x=>!x) || t.get.some(x=>!x)){ fail(); return; } out.push(t); }
           if(--left===0){ dead=true; stop(); res.how='workers '+ws.length; try{ finish(); }catch(e2){ failed(e2); } } };
         wk.onerror=()=>fail();
-        wk.postMessage({games:D.games,gday:GLDAY,ctx,opps:part,roles:pl.roles,league:D.league,gset:D.gset,nk,pickOf,spotV:env.spotV,pin:env.pin,mg:slimMg(),rules:{never:[...NEVER],hold:Object.assign({},HOLD),keep:[...KEEP],tiers:{trade:[...TTRADE],float:[...TFLOAT],drop:[...TDROP]},ask:Object.assign({},ASK)}}); });
+        wk.postMessage({games:D.games,gday:GLDAY,ctx,opps:part,roles:pl.roles,league:D.league,gset:D.gset,nk,pickOf,spotV:env.spotV,pin:env.pin,mg:slimMg(),rules:{never:[...NEVER],hold:Object.assign({},HOLD),noOffer:Object.assign({},NOOFFER),noDeal:Object.assign({},NODEAL),keep:[...KEEP],tiers:{trade:[...TTRADE],float:[...TFLOAT],drop:[...TDROP]},ask:Object.assign({},ASK)}}); });
     }catch(e){ fail(); }
     return true; };
   if(!inWorkers()) onPage();
@@ -1873,9 +1936,9 @@ function pickupWhy(ctx,pk,r){
     if(mv.up.length) s1+=' He helps most in '+listWords(mv.up.slice(0,3))+'.'; if(mv.dn.length) s1+=' It costs a little in '+listWords(mv.dn.slice(0,2))+'.'; }
   s1+=' Over the rest of the season, counted the way your plan counts cats, your average week moves '+(r.gR>=0?'up ':'down ')+Math.abs(r1(r.gR))+' points'+(r.drop?' with '+r.drop.name+' dropped':'')+'.';
   if(r.built.length) s1+=' For the plan he builds '+listWords(r.built.map(c=>CATWORD[c]))+'.';
-  if(r.away) s1+=' He is out until about '+niceLong(p.ret)+', so he is a keep and never a stream. He has no week of his own, so the score is the whole rest of season lift, counted from the day he is due back'+(r.drop?', less 40 percent of what the drop costs '+wkPlain:'')+'.';
+  if(r.away) s1+=' He is out '+((p.ret||p.backDay)?'until about '+niceLong(p.ret||p.backDay):'with no return date')+', so he is a keep and never a stream. He has no week of his own, so the score is the whole rest of season lift, counted from the day he is due back'+(r.drop?', less 40 percent of what the drop costs '+wkPlain:'')+'.';
   else s1+=r.kind==='stream'?' This is a one week add. The score comes from this week alone.':' This is a hold. The score is 40 percent this week and 60 percent rest of season.';
-  if(r.cut0>0){ s1+=' He is tagged '+statusWord(p.status)+', so each of his games counts '+tagPct(p)+' percent'+(p.ret?' from '+nice(p.ret)+', the day the news has him back':'')+'.';
+  if(r.cut0>0){ s1+=' He is tagged '+statusWord(p.status)+(p.tagBack?', and the news has him back '+nice(p.tagBack)+', so he counts as playing from that day':', so each of his games counts '+tagPct(p)+' percent'+(p.ret?' from '+nice(p.ret)+', the day the news has him back':''))+'.';
     s1+=Math.round(100*r.cut)>=1?' The score is cut a further '+Math.round(100*r.cut)+' percent for the risk that he sits'+(r.kind==='stream'?'':', half of what a stream would lose')+(r.share<1?', and less than usual because he ranks about '+Math.round(p.seenRank):'')+'.':' There is no further cut, because a player ranked about '+Math.round(p.seenRank)+' is worth the wait.'; }
   a.push(s1);
   let s2=r.away?'':'He has '+r.gl+' game'+(r.gl===1?'':'s')+(wkWord==='this week'?' left this week':' '+wkWord)+' and about '+r1(r.use)+' fit in your lineup. ';
@@ -2167,7 +2230,7 @@ function weekPanel(ctx,wk){
   let h='<div class="panel"><h2>Week '+ctx.wk.n+' vs '+esc(oppName)+' <span>'+nice(ctx.wk.start)+' to '+nice(ctx.wk.end)+'</span></h2>';
   h+='<div class="mvbig">'+pc(wk.win)+'%<small>chance to win 5 or more cats'+(ctx.partial?' over the days left':'')+', about '+r1(wk.exp)+' cats expected</small></div>';
   h+='<p style="margin:4px 0 8px;color:var(--muted)">'+esc((WK0?'Monday call '+pc(WK0.win)+' percent, worked out from the first scan of the week. ':'')+calWords())+'</p>';
-  { const a=[swingWords(wk.swing),dueWords(wk.swing,oppName)].filter(Boolean); if(a.length) h+='<p class="small" style="margin:0 0 8px">'+esc(a.join(' '))+'</p>'; }
+  { let luW=''; try{ if(ctx===CTX && wk===WK) luW=lineupWords(lineupHelp(ctx)); }catch(e){} const a=[swingWords(wk.swing),dueWords(wk.swing,oppName),parkWords(wk,oppName),luW].filter(Boolean); if(a.length) h+='<p class="small" style="margin:0 0 8px">'+esc(a.join(' '))+'</p>'; }
   if(ctx.partial) h+='<div class="switch">The last scan holds no score for this week, so the days already played are missing. These numbers cover only the games from '+nice(ctx.from)+' on and are not the real state of the week. Run a fresh scan to see it.</div>';
   h+='<p class="small">'+(live?'Live score from the scan plus the games still to come. ':ctx.partial?'Projected totals for the days left. ':'Projected totals for the week. ')+'Your lineup has '+r0(wk.me.rest.s)+(r0(wk.me.rest.s)===1?' player start ':' player starts ')+(live||ctx.partial?'left':'planned')+', theirs has '+r0(wk.op.rest.s)+'.</p>';
   wk.probs.forEach((p,c)=>{ const col=p>=0.5?'var(--good)':'var(--bad)'; const w=Math.abs(p-0.5)*100; const left=p>=0.5?50:50-w;
@@ -2702,10 +2765,10 @@ const ideaSlip=x=>x.r.planGain>=0.3 && x.r.roomFair && ideaFair(x) && ideaClean(
    and either keep every lock or let a lock slip by SLIP_MAX points or less. The result is kept on the trade result and, as player ids only, in this browser under
    IDEAKEY with a stamp of the scan, the plan and the notes, so the next visit only scores the kept deals again. The stops below are matched by their words, so a
    reworded stop in checkOffer has to be reworded here too */
-const IDEA_HARD=/is a hard no|is not yours|not on that team|is hurt|is held|never offered|drop rules|only makes room|insults them|under 3 centers|under 2 centers|asking price|injury prone|checker handles|lose by Josh|plan gain under|star for parts|the room will/;
-const ideaSig=cw=>{ let mg=''; try{ mg=localStorage.getItem(MGKEY)||''; }catch(e){} const pl=planOf(); return ['rm15',cw.scan.at,(pl.roles||[]).join(','),mg.length,(MG&&MG.made)||'',[...NEVER].sort().join(','),JSON.stringify(HOLD),JSON.stringify(ASK),TIERSIG()].join('|'); };
+const IDEA_HARD=/is a hard no|is not yours|not on that team|is hurt|is held|never offered|drop rules|only makes room|insults them|under 3 centers|under 2 centers|asking price|injury prone|checker handles|lose by Josh|plan gain under|star for parts|the room will|no deals with|sits on your IL/;
+const ideaSig=cw=>{ let mg=''; try{ mg=localStorage.getItem(MGKEY)||''; }catch(e){} const pl=planOf(); return ['rm15',cw.scan.at,(pl.roles||[]).join(','),mg.length,(MG&&MG.made)||'',[...NEVER].sort().join(','),JSON.stringify(HOLD),JSON.stringify(ASK),TIERSIG(),JSON.stringify(NOOFFER),JSON.stringify(NODEAL)].join('|'); };
 const TIERSIG=()=>[...TTRADE].sort().join(',')+'/'+[...TFLOAT].sort().join(',');
-function ideaSearch(cw,o,fresh){ if(!TR || !cw) return; TR.ideaS=TR.ideaS||{}; if(TR.ideaS[o]) return; const m=MG && MG.teams[o], trRef=TR, S=TR.ideaS[o]={busy:true,pct:0,keep:[],slip:[],tried:0}, seen={};
+function ideaSearch(cw,o,fresh){ if(!TR || !cw) return; TR.ideaS=TR.ideaS||{}; if(TR.ideaS[o]) return; if(noDealT(o,cw.now && cw.now.date)){ TR.ideaS[o]={busy:false,pct:100,keep:[],slip:[],tried:0,blocked:true}; return; } const m=MG && MG.teams[o], trRef=TR, S=TR.ideaS[o]={busy:true,pct:0,keep:[],slip:[],tried:0}, seen={};
   const kOf=(give,get)=>give.map(p=>p.id).sort().join('.')+'>'+get.map(p=>p.id).sort().join('.');
   // 26.43. A deal the manager already turned down (a talk marked no in the notes) is never a checked deal, named with or without the player he would drop
   const saidNo=(g,h)=>{ const tk=m?mgTalk(m,{give:g,get:h}):null; return !!(tk && tk.level==='no'); };
@@ -2880,7 +2943,7 @@ async function load(){
   const get=async f=>{ try{ const r=await fetch('data/'+f,{cache:'no-store'}); if(!r.ok) return null; return await r.json(); }catch(e){ return null; } };
   const files=['league.json','schedule.json','prior.json','players.json','scan.json','scan_week.json','josh_cats.json'];
   // news, ages, a saved plan and Josh's newest ranks are extras. The tab works without them, so a missing one is never an error
-  const extra=['news.json','ages.json','plan.json','josh_live.json','depth.json','prior2.json','scan_prev.json','contracts.json','starts.json','results.json','games.json'];
+  const extra=['news.json','ages.json','plan.json','josh_live.json','depth.json','prior2.json','scan_prev.json','contracts.json','starts.json','results.json','games.json','avail.json'];
   const all=await Promise.all(files.concat(extra).map(get)), a=all.slice(0,files.length), ex=all.slice(files.length);
   // every file but the weekly snapshot is needed for the numbers to be right. If one did not arrive, say so and draw nothing, because numbers built without it look normal and are wrong
   // A file that arrives but holds nothing useful is treated the same way, for example a scan with no players on your team or a schedule with no games
@@ -2893,7 +2956,7 @@ async function load(){
   D.miss=files.filter((f,i)=>!okShape[i](a[i]));
   if(D.miss.length){ D.loading=false; D.loaded=false; render(); return; }
   D.league=a[0]; D.sched=a[1]; D.prior=a[2]; D.players=a[3]; D.scan=a[4]; D.week=(a[5]&&a[5].rosters)?a[5]:a[4]; D.jc=a[6]; loadJC();
-  D.news=(obj(ex[0])&&obj(ex[0].p))?ex[0]:null; D.ages=(obj(ex[1])&&obj(ex[1].p))?ex[1]:null; D.plan=(obj(ex[2])&&okPlan(ex[2].roles))?ex[2]:null; if(D.plan) setRules(D.plan); D.jl=(obj(ex[3])&&obj(ex[3].p))?ex[3]:null; D.depth=(obj(ex[4])&&obj(ex[4].p)&&obj(ex[4].t))?ex[4]:null; D.prior2=(obj(ex[5])&&obj(ex[5].p))?ex[5]:null; D.prev=(obj(ex[6])&&obj(ex[6].q))?ex[6]:null; D.cy=(obj(ex[7])&&obj(ex[7].p))?ex[7]:null; D.starts=(obj(ex[8])&&obj(ex[8].weeks))?ex[8]:null; D.results=(obj(ex[9])&&obj(ex[9].weeks))?ex[9]:null; D.games=(obj(ex[10])&&obj(ex[10].p))?ex[10]:null; loadCY(); loadDepth(); loadMg();
+  D.news=(obj(ex[0])&&obj(ex[0].p))?ex[0]:null; D.ages=(obj(ex[1])&&obj(ex[1].p))?ex[1]:null; D.plan=(obj(ex[2])&&okPlan(ex[2].roles))?ex[2]:null; if(D.plan) setRules(D.plan); D.jl=(obj(ex[3])&&obj(ex[3].p))?ex[3]:null; D.depth=(obj(ex[4])&&obj(ex[4].p)&&obj(ex[4].t))?ex[4]:null; D.prior2=(obj(ex[5])&&obj(ex[5].p))?ex[5]:null; D.prev=(obj(ex[6])&&obj(ex[6].q))?ex[6]:null; D.cy=(obj(ex[7])&&obj(ex[7].p))?ex[7]:null; D.starts=(obj(ex[8])&&obj(ex[8].weeks))?ex[8]:null; D.results=(obj(ex[9])&&obj(ex[9].weeks))?ex[9]:null; D.games=(obj(ex[10])&&obj(ex[10].p))?ex[10]:null; D.avail=(obj(ex[11])&&obj(ex[11].p))?ex[11]:null; loadCY(); loadDepth(); loadMg();
   D.gset={}; if(D.sched) Object.keys(D.sched.games).forEach(t=>D.gset[t]=new Set(D.sched.games[t]));
   D.loading=false; D.loaded=true;
   // Josh's newest ranks go to the board before anything is built from it. This comes after the load is marked done, because the board draws again and asks this tab for its numbers
@@ -2959,11 +3022,15 @@ function summary(){
   if(!CTX || !PK || !TR) return ERR?'error, '+ERR:'not ready';
   const c=CTX, me=RACE.rows.find(r=>r.tid===ME), o=[], pl=planOf(), pt=planTable(c,pl), nm=a=>a.map(p=>p.name).join(' and '), cl=a=>a.map(x=>CATS[x]).join(' ');
   o.push('scan '+c.scan.at+', week '+c.wk.n+' vs '+((c.teams[c.opp]||{}).name||'none'));
+  { const td=c.now.date, bo=Object.keys(NOOFFER).filter(k=>blockOn(NOOFFER[k],td)), bd=Object.keys(NODEAL).filter(k=>blockOn(NODEAL[k],td)); if(bo.length || bd.length) o.push('blocks from the plan file'+(bo.length?', not offered '+bo.map(k=>{ const p=c.ros[ME].find(q=>B.nkey(q.name)===k); return p?p.name:k; }).join(' and '):'')+(bd.length?', no deals with '+bd.map(t=>((c.teams[t]||{}).name||('team '+t))).join(' and '):'')); }
   if(D.live) o.push('your roster was set by hand at '+D.live.at+(D.live.added.length?', added '+D.live.added.map(i=>(c.U[i]||{}).name||i).join(' and '):'')+(D.live.dropped.length?', dropped '+D.live.dropped.map(i=>(c.U[i]||{}).name||i).join(' and '):''));
   if(WK){ const ln=leadNow(c); o.push('week win chance '+pc(WK.win)+' percent'+(WK0?', Monday call '+pc(WK0.win)+' percent':'')+', on track for '+WK.fav+' of 9 cats by Sunday'+(ln?', leading '+ln.lead+' of 9 right now':'')+', cat chances '+WK.probs.map((p,i)=>CATS[i]+' '+pc(p)).join(', ')+', '+(CAL.n?'checked against '+CAL.n+' past cat results, factor '+CAL.s.toFixed(2)+((CAL.weak||[]).length?', weak cats '+CAL.weak.map(x=>x.c).join(' '):''):'no past weeks checked yet')+(WK.swing && WK.swing.who.length?', one injury call moves it between '+pc(WK.swing.lo)+' and '+pc(WK.swing.hi)+' percent, most on '+WK.swing.who.map(x=>x.name).join(' and '):'')+(WK.swing && WK.swing.due.length?', counted as back and playing from a return date '+WK.swing.due.map(x=>x.name+' '+x.day+(x.mine?' mine':' theirs')).join(' and '):'')); } else o.push('no matchup found for this week');
+  try{ const lw=lineupWords(lineupHelp(c)); if(lw) o.push(lw.replace(/\.$/,'')); }catch(e){}
+  if(WK && WK.park){ const k=WK.park; o.push('untagged on IL'+(k.theirs.length?', theirs '+k.theirs.join(' and ')+', week '+pc(k.winTheirs)+' percent if moved back':'')+(k.mine.length?', yours '+k.mine.join(' and ')+', week '+pc(k.winMine)+' percent if moved back with no drop':'')+(k.winBoth!=null?', '+pc(k.winBoth)+' with both':'')+', shown apart and not in the week number'); }
   o.push('average week '+pc(c.base[ME].week)+' percent, rank '+me.pos+' of 10 by strength, top four chance '+pc(me.top4)+' percent, cat record '+(me.rec.w||0)+' wins '+(me.rec.l||0)+' losses'+(me.rec.t?' '+me.rec.t+' ties':'')+', about '+r0(me.wins)+' cat wins by week 18');
   o.push('plan'+(pl.start?'':' (changed)')+', locks '+cl(pl.lock)+', build pool '+cl(pl.build)+', punt '+(cl(pl.punt)||'none')+', plan cats on target '+pt.hit+' of '+pt.of+', plan week '+pc(pt.week)+' percent'+(pt.risk.length?', locks at risk '+cl(pt.risk.map(r=>r.c)):'')+(TR.lead?', leading route '+cl(TR.lead):''));
   o.push('adds left for week '+c.wk.n+' '+c.addsNow+(PK.week && PK.week.n!==c.wk.n?', pickups below are scored for week '+PK.week.n+' which has '+PK.adds+' adds left':', pickups below are scored for week '+c.wk.n)+', waiver spot '+((c.teams[ME]||{}).waiver||'unknown')+(PK.ilMove&&!PK.free?', IL move open for '+PK.ilMove.name:'')+(PK.free?', open roster spots '+PK.free:''));
+  if(PK.outNoDate && PK.outNoDate.length) o.push('available but out with no return date, not scored, '+PK.outNoDate.slice(0,8).join(' and ')+(PK.outNoDate.length>8?' and '+(PK.outNoDate.length-8)+' more':'')+', see the waiver tool for all of them');
   if(PK.ilBack && PK.ilBack.length) o.push('back from IL, '+PK.ilBack.map(r=>r.p.name+' is no longer tagged out'+(r.drop?', drop '+r.drop.name:', no drop found')).join(', ')+(PK.ilBackWin?', week chance '+pc(pWin5(calP(PK.base.probs)))+' to '+pc(pWin5(calP(PK.ilBackWin.probs)))+' percent':'')+', Yahoo may refuse adds until they are moved');
   { const U=Object.values(c.U), dm=U.filter(p=>p.dep), fl=U.filter(p=>p.fill); o.push(DP?'depth chart '+DP.day+', '+dm.length+' lines moved by it'+(fl.length?', filling in '+fl.map(p=>p.name+' for '+p.fill.who.name).join(', '):', nobody filling in'):'no depth chart in use'); }
   // 26.52. The watch list and the trend of each of his players, for the nightly report
@@ -3032,6 +3099,13 @@ function fillRole0(ctx,p){ if(!p || !p.proj) return null; const today=ctx.now&&c
    10 percent lower, 20 at the floor. This is a number, not a stop. The deal is scored with the lower line and shows a chip. The players he sends keep their
    lines, so the gain never leans his way, and the card says when he would be selling ahead of a teammate's return */
 const BUILT_RV=30, BUILT_SHARE=0.6, BUILT_MIN_G=5;
+/* Vikas, Dec 18 2026, version 26.54. Two fixes to the built and split checks.
+   One, the day a teammate is due back. The checks only fired while his return date was still ahead, so on the very day he was due, still tagged out, the cut
+   switched off (Sharpe behind Moritz Wagner, Diabate for Sharpe read 0.9 on Dec 17 and 1.7 on Dec 18). A teammate still tagged out whose date is today, or passed
+   in the last week, now counts as due from the day the week forecast uses.
+   Two, games on the same team only. The box scores now carry the NBA team of every game. A game counts as with a teammate only when both played it for this
+   player's team, so a teammate who was just traded in no longer brings his old team's game days with him (Hachimura, Jones and Dunn next to Jamal Murray) */
+const dueOf=(q,today)=>(q.ret && q.ret>today && !q.retLapsed)?q.ret:((isOut(q) && q.backDay)?q.backDay:null);
 /* Vikas, Dec 17 2026, version 26.53. The teammate split. He caught it on Day'Ron Sharpe, whose last month came mostly while Moritz Wagner was out.
    Wagner is a backup, not a starter, so neither the fill in check nor the built check above looked at him (they only read teammates with a room
    value of 30 or more and a 60 percent share of missed games). This second pass reads every rotation teammate at his position, 14 or more minutes a game
@@ -3043,18 +3117,21 @@ const SPLIT_MIN=14, SPLIT_SHARE=0.3, SPLIT_GAP=1.0, SPLIT_G=3;
 let BRW=null, BRC={};
 function builtRole(ctx,p){ if(!ctx || !p || !p.proj || !p.team) return null; if(BRW!==ctx){ BRW=ctx; BRC={}; } if(BRC[p.id]!==undefined) return BRC[p.id];
   const today=ctx.now && ctx.now.date, GP=D.games && D.games.p; let out=null;
-  if(today && GP && GLDAY){ const rows=id=>(GP[id]||[]).filter(x=>Array.isArray(x) && typeof x[0]==='string' && x[0]<GLDAY && x[1]>0), mine=rows(p.id);
+  if(today && GP && GLDAY){ const rows=id=>(GP[id]||[]).filter(x=>Array.isArray(x) && typeof x[0]==='string' && x[0]<GLDAY && x[1]>0), rowsT=(id,tm)=>rows(id).filter(x=>!x[14] || x[14]===tm), mine=rowsT(p.id,p.team);
     if(mine.length>=BUILT_MIN_G){
       if(!BRC.__team){ BRC.__team={}; Object.values(ctx.U).forEach(q=>{ if(q.team && (q.rv||0)>=BUILT_RV) (BRC.__team[q.team]||(BRC.__team[q.team]=[])).push(q); }); }
       const s=ctx.scan && ctx.scan.stats && ctx.scan.stats[p.id], sea=(s && s[0]==='s' && s[2]>0)?s[2]:null, w14=winOf(p.id,14), rec=mine.filter(x=>x[0]>=addDays(GLDAY,-14));
       const avgOf=a=>{ const o={mp:a.reduce((u,x)=>u+x[1],0)/a.length}; TK.forEach((k,i)=>{ o[k]=a.reduce((u,x)=>u+(+x[2+i]||0),0)/a.length; }); return o; };
-      const hits=[]; (BRC.__team[p.team]||[]).forEach(q=>{ if(q===p || !(q.pos||[]).some(x=>(p.pos||[]).indexOf(x)>=0)) return; const qd=new Set(rows(q.id).map(x=>x[0])), withQ=mine.filter(x=>qd.has(x[0]));
-        if(q.ret && q.ret>today && !q.retLapsed){ if(mine.filter(x=>!qd.has(x[0])).length/mine.length>=BUILT_SHARE) hits.push({q,from:q.ret,kind:'out',withQ}); }
-        else if(!q.status && !hurt(q) && rec.length>=4 && sea && w14 && w14.avg.mp>=1.10*sea){ const last=[...qd].sort().pop(); if(last && last>=addDays(GLDAY,-5) && rec.filter(x=>!qd.has(x[0])).length/rec.length>=BUILT_SHARE) hits.push({q,from:today,kind:'back',withQ}); } });
+      // a teammate who came over in a trade is read only over this player's games since that teammate's first game here. Before that he was not a teammate,
+      // so those games say nothing about playing with or without him. One with no game here yet gives no evidence and is left out
+      const sinceQ=q=>{ const qr=rowsT(q.id,p.team), moved=rows(q.id).some(x=>x[14] && x[14]!==p.team); if(moved && !qr.length) return null; const q0=moved?qr.map(x=>x[0]).sort()[0]:null; return {qd:new Set(qr.map(x=>x[0])),mine:q0?mine.filter(x=>x[0]>=q0):mine}; };
+      const hits=[]; (BRC.__team[p.team]||[]).forEach(q=>{ if(q===p || !(q.pos||[]).some(x=>(p.pos||[]).indexOf(x)>=0)) return; const sq=sinceQ(q); if(!sq) return; const mineQ=sq.mine, qd=sq.qd, withQ=mineQ.filter(x=>qd.has(x[0])), due=dueOf(q,today); if(!mineQ.length) return;
+        if(due){ if(mineQ.filter(x=>!qd.has(x[0])).length/mineQ.length>=BUILT_SHARE) hits.push({q,from:due,kind:'out',withQ}); }
+        else if(!q.status && !hurt(q) && rec.length>=4 && sea && w14 && w14.avg.mp>=1.10*sea){ const last=[...qd].sort().pop(); const rq=rec.filter(x=>mineQ.indexOf(x)>=0); if(last && last>=addDays(GLDAY,-5) && rq.length>=4 && rq.filter(x=>!qd.has(x[0])).length/rq.length>=BUILT_SHARE) hits.push({q,from:today,kind:'back',withQ}); } });
       if(!BRC.__mates){ BRC.__mates={}; Object.values(ctx.U).forEach(q=>{ if(!q.team) return; const r=rows(q.id); if(r.length>=SPLIT_G && r.reduce((u,x)=>u+x[1],0)/r.length>=SPLIT_MIN) (BRC.__mates[q.team]||(BRC.__mates[q.team]=[])).push(q); }); }
-      (BRC.__mates[p.team]||[]).forEach(q=>{ if(q===p || hits.some(h=>h.q===q) || !(q.pos||[]).some(x=>(p.pos||[]).indexOf(x)>=0)) return; const qd=new Set(rows(q.id).map(x=>x[0])), withQ=mine.filter(x=>qd.has(x[0])), noQ=mine.filter(x=>!qd.has(x[0]));
-        if(withQ.length<SPLIT_G || noQ.length<SPLIT_G || noQ.length/mine.length<SPLIT_SHARE || valOf(avgOf(withQ))>valOf(avgOf(noQ))-SPLIT_GAP) return;
-        if(q.ret && q.ret>today && !q.retLapsed) hits.push({q,from:q.ret,kind:'out',withQ,split:true});
+      (BRC.__mates[p.team]||[]).forEach(q=>{ if(q===p || hits.some(h=>h.q===q) || !(q.pos||[]).some(x=>(p.pos||[]).indexOf(x)>=0)) return; const sq=sinceQ(q); if(!sq) return; const mineQ=sq.mine, qd=sq.qd, withQ=mineQ.filter(x=>qd.has(x[0])), noQ=mineQ.filter(x=>!qd.has(x[0])), due=dueOf(q,today);
+        if(withQ.length<SPLIT_G || noQ.length<SPLIT_G || noQ.length/mineQ.length<SPLIT_SHARE || valOf(avgOf(withQ))>valOf(avgOf(noQ))-SPLIT_GAP) return;
+        if(due) hits.push({q,from:due,kind:'out',withQ,split:true});
         else if(!q.status && !hurt(q)){ const last=[...qd].sort().pop(); if(last && last>=addDays(GLDAY,-5)) hits.push({q,from:today,kind:'back',withQ,split:true}); } });
       if(hits.length){ hits.sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:(b.q.rv||0)-(a.q.rv||0)); const h=hits[0], pr0=priorOf(p.name), real=!!(p.prior && pr0 && pr0[0]>=20);
         const ref=h.withQ.length>=3?avgOf(h.withQ):(real?p.prior:null), src=h.withQ.length>=3?'games':(real?'last':'none'); let cut=null, low=null;
@@ -3361,8 +3438,9 @@ function checkOffer(o,giveIds,getIds,opt){ o=String(o); const ctx=CTXW; if(!ctx 
   const pl=planOf(), env=tradeEnv(ctx,pl); env.spotV=TR?TR.spot:spotValue(ctx,pl,env); const stops=[];
   // Vikas, Nov 11 2026, version 26.20. Three players a side are scored too. The site's own search still tries only one or two a side
   if(give.length>3||get.length>3) stops.push('the checker handles up to three players a side');
-  give.forEach(p=>{ const k=B.nkey(p.name); if(p.own!==ME) stops.push(p.name+' is not yours'); if(NEVER.has(k)) stops.push('Kyrie is never offered'); if(HOLD[k] && env.today<HOLD[k]) stops.push(p.name+' is held until '+niceLong(HOLD[k])); if(hurt(p)) stops.push(p.name+' is hurt, your rule keeps him until he is back'); });
+  give.forEach(p=>{ const k=B.nkey(p.name); if(p.own!==ME) stops.push(p.name+' is not yours'); if(NEVER.has(k)) stops.push('Kyrie is never offered'); if(HOLD[k] && env.today<HOLD[k]) stops.push(p.name+' is held until '+niceLong(HOLD[k])); if(noOffer(p,env.today)) stops.push(p.name+' is held, he is on your no offer list'+(NOOFFER[k]?' until '+niceLong(NOOFFER[k]):'')); if(isIL(p) && !hurt(p)) stops.push(p.name+' sits on your IL, move him back before you offer him'); if(hurt(p)) stops.push(p.name+' is hurt, your rule keeps him until he is back'); });
   get.forEach(p=>{ if(p.own!==o) stops.push(p.name+' is not on that team'); });
+  if(noDealT(o,env.today)) stops.push('no deals with '+((ctx.teams[o]||{}).name||('team '+o))+' right now, your plan file blocks this manager'+(NODEAL[o]?' until '+niceLong(NODEAL[o]):''));
   // Vikas, Nov 6 2026, version 26.16. One for two. Your least useful player the drop rules allow is dropped to make room, and the gain counts that drop.
   // myDrop in the answer names him. To try a different drop, run whatIf with that drop first and read the two answers together
   let myCut=null; if(get.length>give.length){ const ilOpenM=ctx.ros[ME].filter(isIL).length+ctx.ros[ME].filter(p=>!isIL(p) && isOut(p)).length<2;
@@ -3422,15 +3500,37 @@ function setRoster(rows){ const R=liveRows(rows); if(!R) return {err:'give a lis
   D.live={at:new Date().toISOString(),added:now.filter(i=>was.indexOf(i)<0),dropped:was.filter(i=>now.indexOf(i)<0)};
   compute(true); const nm=i=>{ const p=CTX&&CTX.U[i]; return p?p.name:i; };
   return {ok:true,added:D.live.added.map(nm),dropped:D.live.dropped.map(nm),week:WK?pc(WK.win):null}; }
-function whatIf(adds,drops){ adds=(adds||[]).map(String); drops=(drops||[]).map(String);
-  const sc=JSON.parse(JSON.stringify(D.scan)), mine=(sc.rosters[ME]||[]).map(e=>[String(e[0]),e[1],e[2]||'']);
+/* Vikas, Dec 18 2026, version 26.54. whatIf follows the real roster limits, 15 active players and 2 IL spots, where it used to refuse any add without a drop.
+   An add with an open active spot needs no drop. An add tagged out goes to an open IL spot when the active spots are full, or when opt.il names him.
+   A player sitting on IL with no injury tag is moved back to the bench when a spot is open, best first, the move Yahoo asks for anyway, so dropping a player
+   to make room for him reads the same here as on the back from IL line. Pass {activate:false} to leave him on IL, or {activate:[ids]} to name who comes back.
+   The answer says who was activated, who went to IL and how many active spots are left open */
+const ROSTER_MAX=15, IL_MAX=2;
+function whatIf(adds,drops,opt){ adds=(adds||[]).map(String); drops=(drops||[]).map(String); opt=opt||{};
+  const sc=JSON.parse(JSON.stringify(D.scan)), mine=(sc.rosters[ME]||[]).map(e=>[String(e[0]),e[1]||'BN',e[2]||'']);
   const miss=drops.filter(i=>!mine.some(r=>r[0]===i)); if(miss.length) return {err:'not on your roster '+miss.join(', ')};
   const free=adds.filter(i=>!(sc.avail&&sc.avail[i])); if(free.length) return {err:'not a free agent in the scan '+free.join(', ')};
-  if(mine.length-drops.length+adds.length>mine.length) return {err:'the roster would be over the limit, add a drop for each add'};
-  const rows=mine.filter(r=>drops.indexOf(r[0])<0).concat(adds.map(i=>[i,'BN',(sc.avail[i]&&sc.avail[i][1])||'']));
+  if(new Set(adds).size!==adds.length || new Set(drops).size!==drops.length) return {err:'a player is named twice'};
+  const onIL=r=>/^IL/.test(r[1]), outTag=r=>/^(O|OUT|INJ|NA|SUSP|OFS|IR)$/i.test(r[2]||''), U0=(CTX&&CTX.U)||{}, valOfId=i=>{ const p=U0[i]; return p&&isFinite(p.val)?p.val:-99; };
+  const rows=mine.filter(r=>drops.indexOf(r[0])<0), toIL=[], activated=[], wantIL=Array.isArray(opt.il)?opt.il.map(String):[];
+  const nAct=()=>rows.filter(r=>!onIL(r)).length, nIL=()=>rows.filter(onIL).length;
+  const named=Array.isArray(opt.activate)?opt.activate.map(String):null;
+  // players named to come off IL move first, so an add can take the IL spot one of them leaves
+  if(named){ for(const i of named){ const r=rows.find(x=>x[0]===i); if(!r || !onIL(r)) return {err:'the player named to come off IL is not on your IL, '+((U0[i]&&U0[i].name)||i)}; if(nAct()>=ROSTER_MAX) return {err:'no open active spot for '+((U0[i]&&U0[i].name)||i)+' to come off IL, add a drop'}; r[1]='BN'; activated.push(i); } }
+  { const badIL=wantIL.filter(i=>adds.indexOf(i)<0 || !outTag([i,'',(sc.avail[i]&&sc.avail[i][1])||''])); if(badIL.length) return {err:'only an add who is tagged out can go to IL, not '+badIL.map(i=>(U0[i]&&U0[i].name)||i).join(', ')}; }
+  for(const i of adds){ const st=(sc.avail[i]&&sc.avail[i][1])||'', row=[i,'BN',st];
+    if(outTag(row) && (wantIL.indexOf(i)>=0 || nAct()>=ROSTER_MAX)){
+      // a full IL with an untagged player on it. He moves back first when a spot is open, which frees the IL spot for this add
+      if(nIL()>=IL_MAX && opt.activate!==false && !named && nAct()<ROSTER_MAX){ const b=rows.filter(r=>onIL(r) && !r[2]).sort((a,b)=>valOfId(b[0])-valOfId(a[0]))[0]; if(b){ b[1]='BN'; activated.push(b[0]); } }
+      if(nIL()<IL_MAX){ row[1]='IL'; toIL.push(i); } }
+    rows.push(row); }
+  if(nAct()>ROSTER_MAX) return {err:'the roster would be over '+ROSTER_MAX+' active players, it has '+nAct()+' with these moves. Add '+(nAct()-ROSTER_MAX)+' more drop'+(nAct()-ROSTER_MAX===1?'':'s')+', or name an add who is tagged out for an open IL spot'};
+  if(nIL()>IL_MAX) return {err:'the roster would have more than '+IL_MAX+' players on IL'};
+  if(opt.activate!==false && !named){ const back=rows.filter(r=>onIL(r) && !r[2]).sort((a,b)=>valOfId(b[0])-valOfId(a[0]));
+    for(const r of back){ if(nAct()>=ROSTER_MAX) break; r[1]='BN'; activated.push(r[0]); } }
   swapRoster(sc,rows); const ctx=build(sc), wk=thisWeek(ctx), pl=planOf(), a=planTable(CTX,pl), b=planTable(ctx,pl), wk0=WK||thisWeek(CTX);
   const nm=(c,i)=>{ const p=c.U[i]; return p?p.name:i; };
-  return {adds:adds.map(i=>nm(ctx,i)),drops:drops.map(i=>nm(CTX,i)),
+  return {adds:adds.map(i=>nm(ctx,i)),drops:drops.map(i=>nm(CTX,i)),activated:activated.map(i=>nm(ctx,i)),toIL:toIL.map(i=>nm(ctx,i)),openSpots:ROSTER_MAX-nAct(),
     week:{before:pc(wk0.win),after:pc(wk.win),cats:CATS.map((c,i)=>({cat:c,before:pc(wk0.probs[i]),after:pc(wk.probs[i])}))},
     season:{planWeekBefore:pc(a.week),planWeekAfter:pc(b.week),nineCatBefore:pc(a.weekN),nineCatAfter:pc(b.weekN),onTargetBefore:a.hit,onTargetAfter:b.hit,
       cats:a.rows.map((r,i)=>({cat:CATS[r.c],role:ROLEWORD[r.role],before:pc(r.p),after:pc(b.rows[i].p)}))}}; }
@@ -3439,5 +3539,5 @@ if(INW){ workerMain(); return; }
 { const chk=()=>{ if(!D.loaded || !D.players || !D.players.updated || NEWSCAN || window.NCW_NOW || Date.now()-SCANCHK<60000) return; SCANCHK=Date.now();
     fetch('data/players.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{ if(j && j.updated && j.updated!==D.players.updated){ NEWSCAN=true; if(MODE==='moves' || MODE==='mgr') render(); } }).catch(()=>{}); };
   try{ document.addEventListener('visibilitychange',()=>{ if(!document.hidden) chk(); }); window.addEventListener('focus',chk); }catch(e){} }
-window.NCWMoves={setRoster,whatIf,summary,teamsInfo,depthBoard,cats,show:()=>{ MODE='moves'; document.body.classList.add('moves'); LITE=false; if(!D.loaded) load(); else if(!PK) compute(true); else render(); }, hide:()=>document.body.classList.remove('moves'), showMgr:()=>{ MODE='mgr'; document.body.classList.add('moves'); LITE=false; if(!D.loaded) load(); else if(!PK) compute(true); else render(); }, state:()=>({D,CTX,CTXW,TR,PK,WV,CH,WK,RACE,ST}), recompute:()=>compute(true), checkOffer:(o,g,r,opt)=>checkOffer(o,g,r,Object.assign({floor:true},opt||{})), _fn:{tracking:()=>{ const sh=CTX?sellHigh(CTX):{sell:[],rise:[]}; return {sellHigh:sh.sell.map(p=>p.name),risingKeep:sh.rise.map(p=>p.name),risers:riserList()}; },risers:riserList,riseOf,steadyOf,minOf,builtRole,edgeOf,edgeBad,winOf,floorOf,floorLine,fillRole,waivers,chips,roomOf,roomValues,faceOf,ROOM_LO,ROOM_HI,ROOM_VETO,ROOM_STAR,ROOM_BACK,FACE_CAP,seasonRanks,tierOf,dropOK,injClass,slumpOf,proofOf,pitchText,mgOf,okMgr,sellKit,fitWin,weekTags,build,thisWeek,pickups,trades,race,planOf,mkPlan,planTable,planPr,planWeekOf,myView,routeSets,fitsRoute,fairOf,seenValues,rankIn,catVal,PLAN0,FLOOR,FAVMIN,TARGET,seasonTotals,dayAdd,seat,pNow,pROS,addsLeft,tradeForYou,tradeFair,seenWords,acceptOf,teamRank,setMg,mgrPage,mgView,overpay,buyHigh,teammatesBack,capFix,tagCut,rankShare,loadJL,joshMove,catProbs,pWin5,totalsOver,lineup,elig,project,valOf,zLine,lineFromZ,wPr,flipNet,balance,strength,WT,WP,applyJC,jcOf,loadJC,jcCall,jcTags,tradeCats,rosterTiers,tierKey,loadCY,cyOf,proneOf,seenNew,askOK,askMiss,perGame,ASK,ACTIVE}};
+window.NCWMoves={lineup:()=>lineupHelp(CTX),setRoster,whatIf,summary,teamsInfo,depthBoard,cats,show:()=>{ MODE='moves'; document.body.classList.add('moves'); LITE=false; if(!D.loaded) load(); else if(!PK) compute(true); else render(); }, hide:()=>document.body.classList.remove('moves'), showMgr:()=>{ MODE='mgr'; document.body.classList.add('moves'); LITE=false; if(!D.loaded) load(); else if(!PK) compute(true); else render(); }, state:()=>({D,CTX,CTXW,TR,PK,WV,CH,WK,RACE,ST}), recompute:()=>compute(true), checkOffer:(o,g,r,opt)=>checkOffer(o,g,r,Object.assign({floor:true},opt||{})), _fn:{tracking:()=>{ const sh=CTX?sellHigh(CTX):{sell:[],rise:[]}; return {sellHigh:sh.sell.map(p=>p.name),risingKeep:sh.rise.map(p=>p.name),risers:riserList()}; },risers:riserList,riseOf,steadyOf,minOf,builtRole,edgeOf,edgeBad,winOf,floorOf,floorLine,fillRole,waivers,chips,roomOf,roomValues,faceOf,ROOM_LO,ROOM_HI,ROOM_VETO,ROOM_STAR,ROOM_BACK,FACE_CAP,seasonRanks,tierOf,dropOK,injClass,slumpOf,proofOf,pitchText,mgOf,okMgr,sellKit,fitWin,weekTags,build,thisWeek,pickups,trades,race,planOf,mkPlan,planTable,planPr,planWeekOf,myView,routeSets,fitsRoute,fairOf,seenValues,rankIn,catVal,PLAN0,FLOOR,FAVMIN,TARGET,seasonTotals,dayAdd,seat,pNow,pROS,addsLeft,tradeForYou,tradeFair,seenWords,acceptOf,teamRank,setMg,mgrPage,mgView,overpay,buyHigh,teammatesBack,capFix,tagCut,rankShare,loadJL,joshMove,catProbs,pWin5,totalsOver,lineup,elig,project,valOf,zLine,lineFromZ,wPr,flipNet,balance,strength,WT,WP,applyJC,jcOf,loadJC,jcCall,jcTags,tradeCats,rosterTiers,tierKey,loadCY,cyOf,proneOf,seenNew,askOK,askMiss,perGame,ASK,ACTIVE}};
 })();

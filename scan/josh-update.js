@@ -4,7 +4,7 @@
    It rewrites data/josh_live.json, the newest Josh rank for every player he has moved since the draft.
    --updates  the hand written list of moves. It must sit outside the project, in the notes folder. It is the full list for the season, old entries included.
    --src      the transcripts the moves came from, one file or a folder of text files, outside the project. Every note is checked against them
-              so that no note repeats 6 words in a row from a transcript. Leave it off only when there is no transcript text at hand.
+              so that no note repeats 5 words in a row from a transcript. Leave it off only when there is no transcript text at hand.
    --out      the folder to write josh_live.json to. Left off, it is the data folder of the project.
    --today    test mode clock. Left off, it is today's date in US Eastern time.
    --dry      checks everything and prints the result, writes nothing.
@@ -20,7 +20,8 @@
    If a check fails one line is printed for each problem, the exit code is 1 and the old file is left as it was. */
 const fs=require('fs'), path=require('path');
 const ROOT=path.join(__dirname,'..'), DATA=path.join(ROOT,'data');
-const NOTE_MAX=200, SHOW_MAX=60, RUN=6, RMAX=400;
+// Vikas, Dec 18 2026, version 26.54. His rule is never 5 words in a row from Josh. This check stopped a run of 6 and let 5 through, so it is 5 now
+const NOTE_MAX=200, SHOW_MAX=60, RUN=5, RMAX=400;
 const stop=m=>{ console.log(m); process.exit(1); };
 // the same name key the site uses, copied from nkey in index.html. Keep the two the same
 const nkey = str => String(str||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[.'’`]/g,'').replace(/-/g,' ').replace(/\b(jr|sr|ii|iii|iv)\b/g,' ').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();

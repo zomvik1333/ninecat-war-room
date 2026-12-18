@@ -15,7 +15,11 @@
      d0    the first day of the day count. A game's first number is days since d0, which keeps the file small
      done  the days whose games were all final when they were read
      p     for each Yahoo id, his games, oldest first. Each game is
-           [day number, minutes, fgm, fga, ftm, fta, threes, points, rebounds, assists, steals, blocks, turnovers, 1 when he started]
+           [day number, minutes, fgm, fga, ftm, fta, threes, points, rebounds, assists, steals, blocks, turnovers, 1 when he started, team number]
+     teams the NBA team codes, the team number of a game is its place in this list. There since version 26.54 (v is 2). An old file is read again in full once
+   It also writes data/avail.json, games played and missed this season for every player, which the site reads for his share of games.
+     p     for each Yahoo id, [games played, team games before his first game (10 at most), games missed in a closed run of 3 or more,
+           other games missed, team games missed since his last game]. A missed game is a day his team of that time played and he did not
    Every check runs first. The file is written only at the very end.
    If a check fails one line is printed, the exit code is 1 and the old file is left as it was */
 const fs=require('fs'), path=require('path');
@@ -24,14 +28,14 @@ const ROOT=path.join(__dirname,'..'), DATA=path.join(ROOT,'data');
 const MAP={GS:'GSW',NO:'NOP',NY:'NYK',SA:'SAS',UTAH:'UTA',WSH:'WAS'};
 const T30=new Set('ATL BOS BKN CHA CHI CLE DAL DEN DET GSW HOU IND LAC LAL MEM MIA MIL MIN NOP NYK OKC ORL PHI PHX POR SAC SAS TOR UTA WAS'.split(' '));
 // the two regular seasons read. Days outside them are never asked for
-const SEASONS=[['2025-10-21','2026-04-12'],['2026-10-20','2027-04-11']], D0='2025-10-01';
+const SEASONS=[['2025-10-21','2026-04-12'],['2026-10-20','2027-04-11']], D0='2025-10-01', FILEV=2, TLIST=[...T30].sort(), TI={}; TLIST.forEach((t,i)=>{ TI[t]=i; });
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 class Stop extends Error{}
 let NET=false;
 const stop=m=>{ console.log(m); if(!NET) process.exit(1); process.exitCode=1; throw new Stop(m); };
 // the same name key the site uses, copied from fetch-games.js. Keep them the same
 const nkey = str => String(str||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[.'’`]/g,'').replace(/-/g,' ').replace(/\b(jr|sr|ii|iii|iv)\b/g,' ').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
-const PAIRS=[['nic claxton','nicolas claxton'],['alex sarr','alexandre sarr'],['bub carrington','carlton carrington'],['herb jones','herbert jones'],['cam johnson','cameron johnson'],['bones hyland','nahshon hyland'],['gg jackson','gregory jackson']];
+const PAIRS=[['nic claxton','nicolas claxton'],['alex sarr','alexandre sarr'],['bub carrington','carlton carrington'],['herb jones','herbert jones'],['cam johnson','cameron johnson'],['bones hyland','nahshon hyland'],['gg jackson','gregory jackson'],['moe wagner','moritz wagner'],['gui santos','guilherme santos']];
 const ALIAS={}; PAIRS.forEach(p=>{ ALIAS[p[0]]=p[1]; ALIAS[p[1]]=p[0]; });
 const isDay=s=>typeof s==='string' && /^\d{4}-\d\d-\d\d$/.test(s) && !isNaN(Date.parse(s+'T00:00:00Z')) && new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
 const etDay=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
@@ -70,7 +74,7 @@ const pair=x=>{ const m=String(x||'').match(/^(\d+)-(\d+)$/); return m?[+m[1],+m
 (async()=>{
   const f=path.join(OUT,'history.json'); let old=null;
   if(fs.existsSync(f)){ try{ old=readJson(f); }catch(e){ old=null; } }
-  if(old && old.d0!==D0) old=null;
+  if(old && (old.d0!==D0 || old.v!==FILEV)) old=null;
   const oldP=old && old.p && typeof old.p==='object'?old.p:{}, oldDone=new Set(old && Array.isArray(old.done)?old.done.filter(isDay):[]);
   // every day of both seasons up to yesterday. Today's games are not final yet
   const days=[]; SEASONS.forEach(([a,b])=>{ for(let d=a; d<=b && d<today; d=addDays(d,1)) days.push(d); });
@@ -98,7 +102,7 @@ const pair=x=>{ const m=String(x||'').match(/^(\d+)-(\d+)$/); return m?[+m[1],+m
           const mn=num(a.stats[iM]); if(!(mn>0)) continue;
           const nm=String(a.athlete.displayName||'').trim(), id=find(nm,team); if(!id){ unknown++; continue; }
           const fg=pair(a.stats[iFG]), ft=pair(a.stats[iFT]), tp=pair(a.stats[i3]);
-          out.push([id,[dayNo(day),Math.round(mn),fg[0],fg[1],ft[0],ft[1],tp[0],num(a.stats[iP]),num(a.stats[iR]),num(a.stats[iA]),num(a.stats[iS]),num(a.stats[iB]),num(a.stats[iTO]),a.starter?1:0]]); } }
+          out.push([id,[dayNo(day),Math.round(mn),fg[0],fg[1],ft[0],ft[1],tp[0],num(a.stats[iP]),num(a.stats[iR]),num(a.stats[iA]),num(a.stats[iS]),num(a.stats[iB]),num(a.stats[iTO]),a.starter?1:0,TI[team]]]); } }
       await sleep(120);
     }
     if(bad){ failed.push(day); return; }
@@ -115,10 +119,24 @@ const pair=x=>{ const m=String(x||'').match(/^(\d+)-(\d+)$/); return m?[+m[1],+m
   Object.keys(p).forEach(id=>p[id].sort((x,y)=>x[0]-y[0]));
   const np=Object.keys(p).length;
   if(np<200) stop('history NOT saved. Only '+np+' known players have games, far fewer than expected. Nothing written.');
-  const out={made:new Date().toISOString().slice(0,19)+'Z',day:today,src:'ESPN box scores, numbers only',d0:D0,
-    cols:['day','mp','fgm','fga','ftm','fta','tpm','pts','reb','ast','stl','blk','to','gs'],done:[...done].sort(),p};
-  try{ if(!fs.existsSync(OUT)) fs.mkdirSync(OUT,{recursive:true}); const tmp=f+'.tmp'; fs.writeFileSync(tmp,JSON.stringify(out)); fs.renameSync(tmp,f); }
-  catch(e){ stop('history NOT saved. The file history.json could not be written in the output folder.'); }
+  const out={v:FILEV,made:new Date().toISOString().slice(0,19)+'Z',day:today,src:'ESPN box scores, numbers only',d0:D0,teams:TLIST,
+    cols:['day','mp','fgm','fga','ftm','fta','tpm','pts','reb','ast','stl','blk','to','gs','tm'],done:[...done].sort(),p};
+  // Vikas, Dec 18 2026, version 26.54. Games played and missed this season, for the share of games. A game is missed when his team of that time played and he
+  // did not. The days before his first game are capped at 10, so a late signing or one long injury from before opening night is counted once, not game by game
+  const S2=dayNo(SEASONS[1][0]), tdays={}, av={};
+  Object.keys(p).forEach(id=>p[id].forEach(g=>{ if(g[0]>=S2 && g[14]!=null) (tdays[g[14]]||(tdays[g[14]]=new Set())).add(g[0]); }));
+  const tlist={}; Object.keys(tdays).forEach(t=>{ tlist[t]=[...tdays[t]].sort((a,b)=>a-b); });
+  const between=(t,a,b)=>{ const L=tlist[t]||[]; let n=0; for(const d of L){ if(d>a && d<b) n++; } return n; };
+  Object.keys(p).forEach(id=>{ const gs=p[id].filter(g=>g[0]>=S2 && g[14]!=null); if(!gs.length) return;
+    let lg=0, sh=0; for(let i=0;i+1<gs.length;i++){ if(gs[i][14]!==gs[i+1][14]) continue; const k=between(gs[i][14],gs[i][0],gs[i+1][0]); if(k>=3) lg+=k; else sh+=k; }
+    const pre=Math.min(10,between(gs[0][14],S2-1,gs[0][0])), last=gs[gs.length-1], cur=P[id]&&TI[P[id][1]];
+    const tr=(cur!=null && cur===last[14])?between(cur,last[0],1e9):0;
+    av[id]=[gs.length,pre,lg,sh,tr]; });
+  const avOut={v:1,made:out.made,day:today,src:'counted from data/history.json',cols:['gp','pre','long','short','trail'],p:av};
+  try{ if(!fs.existsSync(OUT)) fs.mkdirSync(OUT,{recursive:true}); const tmp=f+'.tmp'; fs.writeFileSync(tmp,JSON.stringify(out)); fs.renameSync(tmp,f);
+    const fa=path.join(OUT,'avail.json'); fs.writeFileSync(fa+'.tmp',JSON.stringify(avOut)); fs.renameSync(fa+'.tmp',fa); }
+  catch(e){ stop('history NOT saved. The file history.json or avail.json could not be written in the output folder.'); }
   const left=days.filter(d=>!done.has(d)).length;
   console.log('history saved, '+np+' players, '+gamesRead+' box scores read, '+todo.length+' days read, '+done.size+' days done, '+left+' days still to read'+(failed.length?', '+failed.length+' days failed and are read again next run':'')+', '+unknown+' lines from players not on the site skipped');
+  console.log('avail saved, games played and missed for '+Object.keys(av).length+' players');
 })().catch(e=>{ if(e instanceof Stop) return; console.log('history NOT saved. '+String(e&&e.message||e).slice(0,120)+'. Nothing written.'); process.exitCode=1; });

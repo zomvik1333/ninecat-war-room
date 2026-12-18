@@ -159,3 +159,12 @@ This is a job of its own, not part of the daily scan. Run it whenever Vikas past
 ## Trade numbers in chat
 * Never quote a trade gain worked out by hand in chat. Open the live site, go to #moves and run `NCWMoves.checkOffer(teamId,[ids you give],[ids you get])`. It applies every rule the trade list uses, the three center rule, the fairness caps, the Josh check, the plan floors and the two for one credit, and says which rule would stop the offer. Player ids are the keys in data/players.json
 * A chain of trades is judged by marking the first one with I made this trade and then checking the next one, never by adding gains together
+
+## Added Dec 18 2026, version 26.54
+* fetch-games.js and fetch-history.js store the NBA team of every game. The first run after the update reads every day again, about 2 minutes for games and about 8 for history. After that a night reads only the newest days as before
+* fetch-history.js also writes data/avail.json and prints avail saved. The site uses it for each player's share of games. If the file is more than 3 days away from the scan the site falls back to the old count, so run fetch-history.js every night
+* data/plan.json may carry noOffer and noDeal. noOffer is a list of player names, or names mapped to an entry with until and why. noDeal is the same by team id. Change them only on Vikas's word, like the rest of the plan file
+* NCWMoves.whatIf(adds, drops, options) follows the roster limits. options may be {activate:false}, {activate:[ids]} or {il:[ids]}
+* NCWMoves.lineup() gives the start and sit call for each day left. The summary carries it as the line that starts with Lineup
+* The summary also has a line that starts untagged on IL, and a line for available players who are out with no return date
+* josh-update.js refuses a note that repeats 5 words in a row from a transcript

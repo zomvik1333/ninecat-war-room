@@ -9,7 +9,9 @@
    data/games.json is published on a public site. It holds numbers only, which are the date and the box score line of each game. No ESPN text goes into it.
    The file holds
      p     for each Yahoo id, his games, newest first, 18 at most. Each game is
-           [day, minutes, fgm, fga, ftm, fta, threes, points, rebounds, assists, steals, blocks, turnovers, 1 when he started]
+           [day, minutes, fgm, fga, ftm, fta, threes, points, rebounds, assists, steals, blocks, turnovers, 1 when he started, NBA team he played it for]
+           The team code is there since version 26.54 (v is 2), so a game is only read as played with a teammate when both were on the same team.
+           An old file without it is read again in full once
      done  the days whose games were all final when they were read. They are not read again
      new   players who played 15 minutes or more a night over their last games and are not in data/players.json yet, name, NBA team, games and minutes.
            The Yahoo scan picks them up from its last seven days list
@@ -23,7 +25,7 @@ const ROOT=path.join(__dirname,'..'), DATA=path.join(ROOT,'data');
 const MAP={GS:'GSW',NO:'NOP',NY:'NYK',SA:'SAS',UTAH:'UTA',WSH:'WAS'};
 const T30=new Set('ATL BOS BKN CHA CHI CLE DAL DEN DET GSW HOU IND LAC LAL MEM MIA MIL MIN NOP NYK OKC ORL PHI PHX POR SAC SAS TOR UTA WAS'.split(' '));
 // Vikas, Nov 22 2026, version 26.33. Up to 18 games a player and 32 days, so the trade check can read a 30 day window from the box scores
-const KEEP=18, NEWMIN=15;
+const KEEP=18, NEWMIN=15, FILEV=2;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 class Stop extends Error{}
 let NET=false;
@@ -69,7 +71,7 @@ const pair=x=>{ const m=String(x||'').match(/^(\d+)-(\d+)$/); return m?[+m[1],+m
 (async()=>{
   const f=path.join(OUT,'games.json'); let old=null;
   if(fs.existsSync(f)){ try{ old=readJson(f); }catch(e){ old=null; } }
-  const oldP=old && old.p && typeof old.p==='object'?old.p:{}, oldNew=old && old.n && typeof old.n==='object'?old.n:{}, oldDone=new Set(old && Array.isArray(old.done)?old.done.filter(isDay):[]);
+  const oldP=old && old.p && typeof old.p==='object'?old.p:{}, oldNew=old && old.n && typeof old.n==='object'?old.n:{}, oldDone=new Set(old && old.v===FILEV && Array.isArray(old.done)?old.done.filter(isDay):[]);
   const first=addDays(today,-DAYS), days=[]; for(let d=first; d<=today; d=addDays(d,1)) days.push(d);
   // rows by day. A day in done keeps its old rows. Every other day is read again
   const rows={}, names={}; // rows[day] = list of {id or null, key, name, team, line}
@@ -100,7 +102,7 @@ const pair=x=>{ const m=String(x||'').match(/^(\d+)-(\d+)$/); return m?[+m[1],+m
           const mn=num(a.stats[iM]); if(!(mn>0)) continue;
           const nm=String(a.athlete.displayName||'').trim(); if(!nkey(nm)) continue;
           const fg=pair(a.stats[iFG]), ft=pair(a.stats[iFT]), tp=pair(a.stats[i3]);
-          const line=[Math.round(mn),fg[0],fg[1],ft[0],ft[1],tp[0],num(a.stats[iP]),num(a.stats[iR]),num(a.stats[iA]),num(a.stats[iS]),num(a.stats[iB]),num(a.stats[iTO]),a.starter?1:0];
+          const line=[Math.round(mn),fg[0],fg[1],ft[0],ft[1],tp[0],num(a.stats[iP]),num(a.stats[iR]),num(a.stats[iA]),num(a.stats[iS]),num(a.stats[iB]),num(a.stats[iTO]),a.starter?1:0,team];
           out.push({id:find(nm,team),key:nkey(nm),name:nm,team,line}); } }
       await sleep(120);
     }
@@ -123,7 +125,7 @@ const pair=x=>{ const m=String(x||'').match(/^(\d+)-(\d+)$/); return m?[+m[1],+m
   const n={}; Object.keys(nw).forEach(k=>{ const o=nw[k], l3=o.g.slice(0,3); if(l3.length>=2 && l3.reduce((s,g)=>s+g[1],0)/l3.length>=NEWMIN && o.g[0][0]>=addDays(today,-6)) n[k]=o; });
   const np=Object.keys(p).length;
   if(np<150) stop('games NOT saved. Only '+np+' known players came back with a game, far fewer than expected. Nothing written.');
-  const out={made:new Date().toISOString().slice(0,19)+'Z',day:today,src:'ESPN box scores, numbers only',from:first,done:[...done].filter(d=>d>=first).sort(),p,n};
+  const out={v:FILEV,made:new Date().toISOString().slice(0,19)+'Z',day:today,src:'ESPN box scores, numbers only',from:first,done:[...done].filter(d=>d>=first).sort(),p,n};
   try{ if(!fs.existsSync(OUT)) fs.mkdirSync(OUT,{recursive:true}); const tmp=f+'.tmp'; fs.writeFileSync(tmp,JSON.stringify(out)); fs.renameSync(tmp,f); }
   catch(e){ stop('games NOT saved. The file games.json could not be written in the output folder.'); }
   if(failed.length) console.log('WARNING, these days could not be read and keep what the old file had, '+failed.join(' ')+'.');
