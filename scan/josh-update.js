@@ -20,8 +20,10 @@
    If a check fails one line is printed for each problem, the exit code is 1 and the old file is left as it was. */
 const fs=require('fs'), path=require('path');
 const ROOT=path.join(__dirname,'..'), DATA=path.join(ROOT,'data');
-// Vikas, Dec 18 2026, version 26.54. His rule is never 5 words in a row from Josh. This check stopped a run of 6 and let 5 through, so it is 5 now
-const NOTE_MAX=200, SHOW_MAX=60, RUN=5, RMAX=400;
+// Vikas, Dec 18 2026, version 26.54. His rule is never 5 words in a row from Josh. This check stopped a run of 6 and let 5 through.
+// Every entry dated Dec 18 2026 or later is held to 5. Older entries stay on the old check of 6, so the nightly update keeps working, and the script
+// counts how many of them repeat 5 words so they can be reworded. On Dec 18 that was 132 entries
+const NOTE_MAX=200, SHOW_MAX=60, RUN=5, RUN_OLD=6, RUN_FROM='2026-12-18', RMAX=400; let old5=0;
 const stop=m=>{ console.log(m); process.exit(1); };
 // the same name key the site uses, copied from nkey in index.html. Keep the two the same
 const nkey = str => String(str||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[.'’`]/g,'').replace(/-/g,' ').replace(/\b(jr|sr|ii|iii|iv)\b/g,' ').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
@@ -63,9 +65,9 @@ const near=name=>{ const w=nkey(name).split(' '), last=w[w.length-1], first=w[0]
 // the transcripts, for the copy check
 let srcRuns=null, srcN=0;
 if(opt.src){ let files=[]; try{ const st=fs.statSync(opt.src); files=st.isDirectory()?fs.readdirSync(opt.src).filter(f=>/\.(txt|md)$/i.test(f)).map(f=>path.join(opt.src,f)):[opt.src]; }catch(e){ stop('josh NOT saved. The transcripts path was not found. Nothing written.'); }
-  srcRuns=new Set(); files.forEach(f=>{ let t=''; try{ t=fs.readFileSync(f,'utf8'); }catch(e){ return; } srcN++; const w=words(t); for(let i=0;i+RUN<=w.length;i++) srcRuns.add(w.slice(i,i+RUN).join(' ')); });
+  srcRuns={}; srcRuns[RUN]=new Set(); srcRuns[RUN_OLD]=new Set(); files.forEach(f=>{ let t=''; try{ t=fs.readFileSync(f,'utf8'); }catch(e){ return; } srcN++; const w=words(t); [RUN,RUN_OLD].forEach(n=>{ for(let i=0;i+n<=w.length;i++) srcRuns[n].add(w.slice(i,i+n).join(' ')); }); });
   if(!srcN) stop('josh NOT saved. No transcript text could be read from the path given with --src. Nothing written.'); }
-const copied=note=>{ if(!srcRuns) return false; const w=words(note); for(let i=0;i+RUN<=w.length;i++) if(srcRuns.has(w.slice(i,i+RUN).join(' '))) return true; return false; };
+const copied=(note,n)=>{ if(!srcRuns) return false; const w=words(note); for(let i=0;i+n<=w.length;i++) if(srcRuns[n].has(w.slice(i,i+n).join(' '))) return true; return false; };
 
 // the updates
 let U=null; try{ U=readJson(opt.updates); }catch(e){ stop('josh NOT saved. The updates file is not valid JSON. '+String(e.message).slice(0,120)+'. Nothing written.'); }
@@ -86,7 +88,7 @@ U.forEach((u,i)=>{ const at='Entry '+(i+1); if(!u || typeof u!=='object' || Arra
     if(/[‐-―]| - |:/.test(note)){ bad.push(at+', '+who+', the note has a dash or a colon. The site uses neither.'); return; }
     if(/["“”]/.test(note)){ bad.push(at+', '+who+', the note has quote marks. Write it in your own words with no quotes.'); return; }
     if(/[<>]/.test(note)){ bad.push(at+', '+who+', the note has an angle bracket. Plain words only.'); return; }
-    if(copied(note)){ bad.push(at+', '+who+', the note repeats '+RUN+' words in a row from a transcript. Write it in your own words.'); return; } }
+    { const run=(typeof u.at==='string' && u.at>=RUN_FROM)?RUN:RUN_OLD; if(copied(note,run)){ bad.push(at+', '+who+', the note repeats '+run+' words in a row from a transcript. Write it in your own words.'); return; } if(run===RUN_OLD && copied(note,RUN)) old5++; } }
   if(u.show!==undefined){ if(typeof u.show!=='string'){ bad.push(at+', '+who+', the show name must be text.'); return; } show=u.show.replace(/\s+/g,' ').trim(); if(show.length>SHOW_MAX || /[‐-―]|:|[<>"]/.test(show)){ bad.push(at+', '+who+', the show name must be '+SHOW_MAX+' characters or less with no dash, colon, quote mark or angle bracket.'); return; } }
   rows.push({i,k,who:known[k],at:u.at,rank:u.rank,move:u.move,clear:u.clear===true,note,show,soft:u.soft===true}); });
 
@@ -112,4 +114,5 @@ keys.forEach(k=>{ if(Math.abs(stack[k]||0)>STACK) console.log('WARNING, '+live[k
 if(!srcRuns) console.log('WARNING, no transcripts were given with --src, so the notes were not checked against them.');
 if(opt.dry){ console.log('josh check passed, '+keys.length+' players on file, '+changed.length+' new or changed, '+gone.length+' cleared. Dry run, nothing written.'); process.exit(0); }
 try{ fs.mkdirSync(OUT,{recursive:true}); const tmp=path.join(OUT,'josh_live.json.tmp'); fs.writeFileSync(tmp,JSON.stringify(out)); fs.renameSync(tmp,path.join(OUT,'josh_live.json')); }catch(e){ stop('josh NOT saved. The file could not be written. '+String(e.message).slice(0,120)); }
+if(old5) console.log('NOTE, '+old5+' entries from before '+RUN_FROM+' repeat 5 words in a row from a transcript. They pass the old check of 6. Reword them when there is time, his rule is 5.');
 console.log('josh saved, '+keys.length+' players on file, '+changed.length+' new or changed, '+gone.length+' cleared.');

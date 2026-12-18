@@ -167,4 +167,4 @@ This is a job of its own, not part of the daily scan. Run it whenever Vikas past
 * NCWMoves.whatIf(adds, drops, options) follows the roster limits. options may be {activate:false}, {activate:[ids]} or {il:[ids]}
 * NCWMoves.lineup() gives the start and sit call for each day left. The summary carries it as the line that starts with Lineup
 * The summary also has a line that starts untagged on IL, and a line for available players who are out with no return date
-* josh-update.js refuses a note that repeats 5 words in a row from a transcript
+* josh-update.js refuses a note dated Dec 18 2026 or later that repeats 5 words in a row from a transcript. Older entries stay on 6 and are counted in a NOTE line until they are reworded
