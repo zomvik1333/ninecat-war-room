@@ -19,6 +19,16 @@ Live site at https://ninecatwarroom.vercel.app
 * scan/fetch-games.js reads ESPN box scores into data/games.json each night, numbers only.
 * scan/fetch-history.js reads every box score of last season and this season into data/history.json, numbers only, for the trend graphs.
 
+## Version 26.55 (branch main), Dec 21 2026, the counted 15
+Vikas caught it on a Garland deal. Quickley and Stirtz for Garland read plus 2.3 while Quickley for Garland alone read minus 1.6, so the gain came from Stirtz leaving his roster, not from the trade
+* The cause. The season numbers count each team's best 15 players. A spot was scored as value plus 14 times the share of days he plays, which measures a player against an empty spot. That let a durable waiver level player outrank a better player who misses more games. Stirtz sat inside his counted 15 and Holiday sat outside, so any move that removed Stirtz let Holiday back in and read as a gain
+* The fix. A spot is scored against what an open spot really gets, the waiver level line at the fill rate (capRef, about minus 4.2 on the Dec 21 scan). One function, capScore
+* Tested on the Dec 21 08.31 UTC scan, before and after. Dropping Stirtz alone, plan week 69 to 72 before, 71 to 71 after. Quickley and Stirtz for Garland, plus 2.3 before, minus 0.5 after. Quickley for Garland, minus 1.6 before, minus 0.7 after. Mitchell and Stirtz for Murray, 6.5 before, 3.9 after, against 3.8 without Stirtz. Diabate for Sharpe and Bridges with Stirtz dropped, 2.5 before, 0.1 after. The Nitin deal, 4.7 before, 5.1 after
+* His own baseline moves with it, average week 65 to 66 and plan week 69 to 71, because Holiday is counted again. The week number does not change, it reads the real roster
+* Other teams change too. A hurt star with a return date now counts ahead of a healthy waiver level player, Kawhi Leonard, Fox, Banchero, Butler and Jalen Williams are counted again
+* CALV stays 26.54, the week forecast and its check against past weeks do not read the counted 15
+* Fallback branch fallback-v26-54-before-counted-15 holds 26.54
+
 ## Version 26.54 (branch main), Dec 18 2026, the full audit fixes
 Vikas asked for a full audit of every feature on Dec 17 and said fix all of them. Each fix below was tested on the Dec 18 05.10 UTC scan, before and after
 * What if follows the real roster limits. whatIf used to refuse any add without a drop, even with an open spot. It now counts 15 active players and 2 IL spots. An add tagged out can go to an open IL spot. A player sitting on IL with no injury tag is moved back when a spot opens, the move Yahoo asks for anyway. Dropping Kispert alone used to leave Harris on IL at zero. It now moves Harris back and reads 61 to 57, and 61 to 51 with activate false. Dropping Lopez reads 61 to 61, the same as the back from IL line. Players named in activate come off IL first, so an out add can take the IL spot they leave. The answer names who was activated, who went to IL and the open spots

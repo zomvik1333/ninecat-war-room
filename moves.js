@@ -520,7 +520,13 @@ function totalsOver(ros,days,prob,fill,dayW){
    a player who joins pushes the weakest out. A two for one that is filled this way gets no streamer credit, since the spot is filled from his own bench */
 const ACTIVE=15;
 // a player's worth to the season view, his value times the share of the days left he is expected to play, so a player back from IL tomorrow is not read as absent
-const capScore=(ctx,p)=>{ if(p.capS==null){ const days=ctx.tdays||[]; let sh=0; for(const d of days) sh+=pROS(p,d); p.capS=((p.val||-12)+14)*(days.length?sh/days.length:pROS(p,ctx.now.date)); } return p.capS; };
+/* Vikas, Dec 21 2026, version 26.55. The counted 15. A roster spot used to be scored against an empty spot (value plus 14), so a durable waiver level player
+   outranked a better player who misses more games. Stirtz (minus 2.9, 95 percent of games) sat inside the counted 15 and Holiday (minus 1.5, 74 percent) sat outside,
+   so any move that took Stirtz off the roster let Holiday back in and read as a gain. Quickley and Stirtz for Garland read plus 2.3 while Quickley for Garland read
+   minus 1.6, and dropping Stirtz alone read plan week 69 to 72. A spot is now scored against what an open spot really gets, the waiver level line at the fill rate.
+   A thrown in or dropped waiver level player no longer adds to a deal */
+const capRef=ctx=>{ if(ctx._capRef==null){ const v0=valOf(zeroT()), r=ctx.fillR; ctx._capRef=(r&&r.line)?v0+r.rho*(valOf(r.line)-v0):-14; } return ctx._capRef; };
+const capScore=(ctx,p)=>{ if(p.capS==null){ const days=ctx.tdays||[]; let sh=0; for(const d of days) sh+=pROS(p,d); p.capS=((p.val!=null?p.val:-12)-capRef(ctx))*(days.length?sh/days.length:pROS(p,ctx.now.date)); } return p.capS; };
 function capRoster(ctx){ ctx.kept={}; ctx.ex={};
   Object.keys(ctx.ros).forEach(t=>{ const all=ctx.ros[t].filter(p=>p.proj).sort((a,b)=>capScore(ctx,b)-capScore(ctx,a)); ctx.kept[t]=all.slice(0,ACTIVE); ctx.ex[t]=all.slice(ACTIVE); }); }
 function capFix(ctx,tid,outs,ins){ const K=ctx.kept[tid]||[], EX=ctx.ex[tid]||[];
