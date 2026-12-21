@@ -3230,12 +3230,22 @@ function trendLine(id,sea,pp,gp,K,mpSoft){ if(!sea || !(sea.mp>5) || !pp || !(pp
    Steady, anything else. A fill in is read apart, by riseOf, and shown next to the label */
 const TRD_MIN_DN=0.88, TRD_MIN_DN3=0.92, TRD_MIN_UP=1.08, TRD_MIN_UP3=1.04, TRD_GAP=1.5, TRD_SMALL=22;
 function trendOf(p,sea){ if(!p) return null; const G=D.games && D.games.p && D.games.p[p.id];
-  const g=(Array.isArray(G) && GLDAY)?G.filter(x=>Array.isArray(x) && typeof x[0]==='string' && x[0]<GLDAY && x[1]>0).sort((a,b)=>a[0]<b[0]?1:-1):[];
+  const g0=(Array.isArray(G) && GLDAY)?G.filter(x=>Array.isArray(x) && typeof x[0]==='string' && x[0]<GLDAY && x[1]>0).sort((a,b)=>a[0]<b[0]?1:-1):[];
+  /* Vikas, Dec 21 2026, version 26.56. A game he left hurt is not form. Thybulle played 6 minutes on Dec 18, hurt a knee and sat the next game, and that one game turned
+     26 minutes a night into losing minutes and put him on the sell high list. A game is left out of the trend when it ran under 60 percent of his usual minutes
+     (his other recent games, up to 8) and he then missed his team's next game, or it is his newest game and he carries an injury tag now */
+  const hurtOut=[]; const g=g0.filter((x,i)=>{ if(i>=10) return true; const oth=g0.filter((y,j)=>j!==i).slice(0,8); if(oth.length<3) return true;
+    const m=oth.reduce((t,y)=>t+y[1],0)/oth.length; if(!(x[1]<0.6*m)) return true;
+    const tm=x[14]||p.team, S=D.gset && D.gset[tm]; let nx=''; if(S) S.forEach(d=>{ if(d>x[0] && d<GLDAY && (!nx || d<nx)) nx=d; });
+    const left=nx?!g0.some(y=>y[0]===nx):(i===0 && (isOut(p) || !!p.status || !!(p.news && p.news.st)));
+    if(left){ hurtOut.push(x[0]); return false; } return true; });
+  // three or more such games in his last ten is a role, a fringe player who plays a few minutes and then sits, not an injury, so nothing is left out for him
+  if(hurtOut.length>2){ g.length=0; g0.forEach(x=>g.push(x)); hurtOut.length=0; }
   const lineOf=a=>{ if(!a.length) return null; const o={mp:0}; TK.forEach(k=>{ o[k]=0; }); a.forEach(x=>{ o.mp+=x[1]; TK.forEach((k,i)=>{ o[k]+=(+x[2+i]||0); }); }); const r={}; Object.keys(o).forEach(k=>{ r[k]=o[k]/a.length; }); return r; };
   const pr=priorOf(p.name), ly=(pr && pr[0]>=20)?lineOfPrior(pr):null, l10=lineOf(g.slice(0,10)), l5=lineOf(g.slice(0,5)), l3=lineOf(g.slice(0,3));
   const ts=l=>(l && (l.fga+0.44*l.fta)>0)?Math.round(100*l.pts/(2*(l.fga+0.44*l.fta))):null, r1=x=>x==null?null:Math.round(x*10)/10;
   const o={n:g.length,mp:{ly:ly&&r1(ly.mp),s:sea&&r1(sea.mp),l10:l10&&r1(l10.mp),l5:l5&&r1(l5.mp),l3:l3&&r1(l3.mp)},v:{ly:r1(v30(ly)),s:r1(v30(sea)),l10:r1(v30(l10)),l5:r1(v30(l5)),l3:r1(v30(l3))},
-    ts:{ly:ts(ly),s:ts(sea),l5:ts(l5),l3:ts(l3)},lab:'few games',mpPct:null,vChg:null};
+    ts:{ly:ts(ly),s:ts(sea),l5:ts(l5),l3:ts(l3)},lab:'few games',mpPct:null,vChg:null,hurtOut};
   if(!sea || !(sea.mp>5) || g.length<4 || !l5 || !l3){ if(!sea && ly) o.lab='no season yet'; return o; }
   // recent means his last 5 and his last 3 games counted half each, so his newest games weigh more without one game deciding it
   const rm=(l5.mp+l3.mp)/2, rv=(v30(l5)+v30(l3))/2, mr=rm/sea.mp, mr3=l3.mp/sea.mp, dv=rv-v30(sea), dl=ly?rv-v30(ly):dv;

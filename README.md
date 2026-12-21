@@ -19,6 +19,15 @@ Live site at https://ninecatwarroom.vercel.app
 * scan/fetch-games.js reads ESPN box scores into data/games.json each night, numbers only.
 * scan/fetch-history.js reads every box score of last season and this season into data/history.json, numbers only, for the trend graphs.
 
+## Version 26.56 (branch main), Dec 21 2026, a game he left hurt is not a trend
+
+* What was wrong. The trend label on every card (trendOf) read his last 5 and last 3 games as they sat in the box scores. A game he left hurt counted as a normal game. Thybulle played 6 minutes on Dec 18, hurt a knee and sat the next game, and that one game turned 26 minutes a night into the label losing minutes and put him on the sell high list
+* The fix. A game is left out of the trend when it ran under 60 percent of his usual minutes (his other recent games, up to 8) and he then missed his team's next game, or it is his newest game and he carries an injury tag now. Only his last ten games are checked
+* The guard. Three or more such games in his last ten is a fringe role, a few minutes and then a seat, not an injury, so nothing is left out for him
+* What moved on the Dec 21 data. 15 labels out of 337 players. Thybulle, Jabari Smith Jr. and Paul Reed go from losing minutes to steady. The trend now returns hurtOut, the dates left out
+* What did not move. The projections, the average week, the week chance and every trade gain. This is the label only
+* Fallback branch fallback-v26-55-before-trend-injury
+
 ## Version 26.55 (branch main), Dec 21 2026, the counted 15
 Vikas caught it on a Garland deal. Quickley and Stirtz for Garland read plus 2.3 while Quickley for Garland alone read minus 1.6, so the gain came from Stirtz leaving his roster, not from the trade
 * The cause. The season numbers count each team's best 15 players. A spot was scored as value plus 14 times the share of days he plays, which measures a player against an empty spot. That let a durable waiver level player outrank a better player who misses more games. Stirtz sat inside his counted 15 and Holiday sat outside, so any move that removed Stirtz let Holiday back in and read as a gain
