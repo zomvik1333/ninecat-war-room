@@ -19,6 +19,16 @@ Live site at https://ninecatwarroom.vercel.app
 * scan/fetch-games.js reads ESPN box scores into data/games.json each night, numbers only.
 * scan/fetch-history.js reads every box score of last season and this season into data/history.json, numbers only, for the trend graphs.
 
+## Version 26.57 (branch main), Dec 23 2026, a free player never hurts a team
+Vikas caught it on Mitchell and Harris for Murray. Haziq read down 5.3 with Harris thrown in and down 4.2 without him, and the gain here read 3.2 against 2.9
+* The cause. The season numbers count each team's best 15. Harris ranked just above Dillon Brooks, so he pushed Brooks out for Haziq and his points fell from 815 to 789 a week. In real life Harris would sit
+* The fix. When a move brings a team more players than its counted 15 can hold, the team is scored with the new players counted and with them benched, and the better way for that team stands. It sits in seasonTotals, under every trade, pickup and drop number
+* The guard. checkOffer scores every deal that sends an extra player a second time without him (bare in the answer). If the extra makes the other team read worse, the deal is stopped as numbers that do not add up. If the gain is only bench order, the answer says so
+* The test. NCWMoves.engineCheck() tries about 1,300 deals on the current rosters. The nightly scan runs it after every deploy, ok has to be true. The 26.56 engine fails it 169 times, 26.57 passes
+* Checked on the Dec 23 08.44 UTC scan. Of 3,747 deals with a player thrown in, 259 read worse for the other team before and none after. Mitchell and Harris for Murray, 3.2 and down 5.3 before, 2.9 and down 4.2 after. Straight swaps, the two for two deals, the week number and the average week did not change
+* Known and left alone. In 31 of the 3,747 the gain is up to 0.9 higher with the extra gone, because of who sits on the bench here. The answer names that part
+* On older rosters (Dec 17, 21 and 23 before Stirtz was dropped) dropping Lopez or Thybulle alone read plus 0.4, bench order between two close players. engineCheck lists anything under a point as a note and fails at a point or more
+
 ## Version 26.56 (branch main), Dec 21 2026, a game he left hurt is not a trend
 
 * What was wrong. The trend label on every card (trendOf) read his last 5 and last 3 games as they sat in the box scores. A game he left hurt counted as a normal game. Thybulle played 6 minutes on Dec 18, hurt a knee and sat the next game, and that one game turned 26 minutes a night into the label losing minutes and put him on the sell high list
