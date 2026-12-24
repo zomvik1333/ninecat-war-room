@@ -548,13 +548,14 @@ function playDays(ctx,p){ let a=ctx.pd.get(p.id); if(!a){ a=new Uint8Array(ctx.t
    he read down 5.3 in place of 4.2 and the gain here read 3.2 in place of 2.9. No manager plays it that way, he benches the extra. So the team is now scored with the new
    players counted and with them benched, and the way that is best for that team stands. It lives here, under every trade, pickup and drop number, so no path can skip it.
    engineCheck tests the rule on the real rosters, and the nightly scan runs it */
-function teamWeek(ctx,tid,T){ const Tw=scaleT(T,1/ctx.tweeks); if(tid===ME) return planWeekOf(ctx,myView(ctx,Tw).prs,planOf(),false);
-  const typ=Object.assign({},ctx.typ); typ[tid]=Tw; return strength(ctx,tid,typ).week; }
-function seasonTotals(ctx,tid,outs,ins){ const T=seasonSum(ctx,tid,outs,ins), K=ctx.kept[tid]||[], has=(l,p)=>!!p && l.some(x=>x.id===p.id);
+function teamWeek(ctx,tid,T,ov){ const Tw=scaleT(T,1/ctx.tweeks); if(tid===ME) return planWeekOf(ctx,myView(ctx,Tw,ov).prs,planOf(),false);
+  const typ=Object.assign({},ctx.typ,ov||{}); typ[tid]=Tw; return strength(ctx,tid,typ).week; }
+/* Vikas, Dec 24 2026, version 26.58. The self test flagged four deals by 0.2 to 0.3. Who sits for the other team was picked against his roster before the deal and then scored
+   against his roster after it, so ov now hands over his totals after the deal. A new player is counted for a team only when he helps it by a tenth of a point or more */
+function seasonTotals(ctx,tid,outs,ins,ov){ const T=seasonSum(ctx,tid,outs,ins), K=ctx.kept[tid]||[], has=(l,p)=>!!p && l.some(x=>x.id===p.id);
   const fresh=ins.filter(p=>p && !has(K,p)), n=Math.min(fresh.length,K.length-K.filter(p=>has(outs,p)).length+fresh.length-ACTIVE); if(n<=0) return T;
-  let best=T, bw=teamWeek(ctx,tid,T);
-  for(let m=1;m<(1<<fresh.length);m++){ const sit=fresh.filter((p,i)=>m&(1<<i)); if(sit.length>n) continue;
-    const t=seasonSum(ctx,tid,outs,ins.filter(p=>sit.indexOf(p)<0)), w=teamWeek(ctx,tid,t); if(w>bw+1e-9){ best=t; bw=w; } }
+  const opts=[[0,T]]; for(let m=1;m<(1<<fresh.length);m++){ const sit=fresh.filter((p,i)=>m&(1<<i)); if(sit.length<=n) opts.push([sit.length,seasonSum(ctx,tid,outs,ins.filter(p=>sit.indexOf(p)<0))]); }
+  opts.sort((a,b)=>b[0]-a[0]); let best=null, bw=-1; opts.forEach(o=>{ const w=teamWeek(ctx,tid,o[1],ov); if(!best || w>bw+0.001){ best=o[1]; bw=w; } });
   return best; }
 function seasonSum(ctx,tid,outs,ins){
   // Vikas, Nov 18 2026, version 26.27. Players are matched by id, so a player object from the other context still counts as the same player
@@ -1626,7 +1627,7 @@ function* scoreOffers(ctx,pl,env,opps){
         const prs={}; let sP=0, sV=0;
         for(const x in w){ if(x===o) continue; const pr=catProbs(Tm,ctx.typ[x],ctx.u,ctx.up); prs[x]=pr; sP+=w[x]*pWin5(planPr(pr,ctx.vs0[x],pl,false)); sV+=w[x]*pWin5(planPr(pr,ctx.vs0[x],pl,true)); }
         if(100*(sP+w[o]-basePlan)-credit<0.3 && 100*(sV+w[o]-basePiv)-credit<0.3) continue;
-        const T0o=seasonTotals(ctx,o,get,give), To=scaleT(T0o,1/ctx.tweeks);
+        const T0o=seasonTotals(ctx,o,get,give,{[ME]:Tm}), To=scaleT(T0o,1/ctx.tweeks);
         // in a one for two they are left with an open spot, filled with a streamer, the same as the bigger ask. Version 26.27, only when the spot really opens
         if(oneTwo && !T0o.promoted && openSpots(ctx,o,get,give)>0) TK.forEach(q=>To[q]+=ctx.stream[q]);
         const pro=catProbs(Tm,To,ctx.u,ctx.up); prs[o]=pro;
@@ -1800,7 +1801,7 @@ function trades(ctx,done,live){
         if(myC+(isCA(x)?1:0)<3 || thC-(isCA(x)?1:0)<2) return;
         // the bigger ask may look a little light, never insulting. It is the opening, and the listed deal is where you fall back to
         const get=t.get.concat([x]), f=fairOf(t.give,get), fc=faceOf(t.give,get), rmx=roomOf(t.give,get); if(rmx.star || rmx.veto || rmx.over || rmx.look<ROOM_LIST_LO) return;
-        const Tm=scaleT(seasonTotals(ctx,ME,t.give.concat([d]),get),1/ctx.tweeks), T0o=seasonTotals(ctx,t.o,get,t.give), To=scaleT(T0o,1/ctx.tweeks); if(!T0o.promoted && openSpots(ctx,t.o,get,t.give)>0) TK.forEach(q=>To[q]+=ctx.stream[q]);
+        const Tm=scaleT(seasonTotals(ctx,ME,t.give.concat([d]),get),1/ctx.tweeks), T0o=seasonTotals(ctx,t.o,get,t.give,{[ME]:Tm}), To=scaleT(T0o,1/ctx.tweeks); if(!T0o.promoted && openSpots(ctx,t.o,get,t.give)>0) TK.forEach(q=>To[q]+=ctx.stream[q]);
         const over={}; over[t.o]=To; const v=myView(ctx,Tm,over), brk=guard.filter(c=>hit(c,v.per[c],v.fav[c]));
         // a bigger ask may dip one guarded cat up to 3 points under its floor. It then has to gain a full point more, and the card says what it costs
         if(brk.length>1 || (brk.length===1 && v.per[brk[0]]<FLOOR-0.03)) return;
@@ -3460,15 +3461,15 @@ function edgeWords(f){ if(!f || !f.edge) return ''; const c=f.cat||{}, r=f.risk|
   const cats=Object.keys(c).filter(k=>ord(k)>=0).sort((a,b)=>ord(a)-ord(b)).map(k=>k.replace('%','')+' '+bsg(c[k])).join(', ');
   return 'Your cats change by '+cats+'. Injury risk, the players you send play about '+(r.give!=null?pc(r.give):'?')+' percent of games ('+riskWord(r.give)+' risk) and the players you get about '+(r.get!=null?pc(r.get):'?')+' percent ('+riskWord(r.get)+' risk). Steady value, '+sgn(s.give)+' out and '+sgn(s.get)+' in, from the season, last 30, 14 and 7 days, cut for injury risk. '+(f.edge.ok?(f.edge.type==='lift'?'It lifts '+listWords(f.edge.lifted)+' and keeps every lock.':'It lifts '+listWords(f.edge.lifted)+' and uses some lock cushion, every lock stays at '+pc(LOCK_KEEP)+' or better.'):'It fails the edge check, '+f.edge.why+'.')+(f.edge.newLocks.length?' New lock '+listWords(f.edge.newLocks)+'.':'')+(f.rise&&f.rise.length?' '+f.rise.join(' '):'')+minWords(f.mins)+builtWords(f); }
 /* Vikas, Dec 23 2026, version 26.57. The trade engine's own test, on tonight's rosters. Run NCWMoves.engineCheck() after every deploy and every scan. ok has to be true.
-   1. Throwing one of your bench players into a deal never makes the other team read worse
+   1. Throwing one of your bench players into a deal never makes the other team read worse. Your own side is held the same in both, since your bench changes too when he leaves
    2. A player thrown in who is outside your counted 15 never changes your gain by more than their side of the deal really moves
    3. Dropping one of your players for nothing never lifts your plan week by a point or more. Under a point is bench order between two close players, listed in notes */
 function engineCheck(){ const ctx=CTXW; if(!ctx || !ctx.U) return {ok:false,why:['the page is still loading']}; const why=[], notes=[], pl=planOf(), b0=planWeekOf(ctx,ctx.view0.prs,pl,false); let n=0;
   const mine=ctx.ros[ME].filter(p=>p.proj && !isIL(p)).sort((a,b)=>b.val-a.val), low=mine.slice(-6), sits=ctx.ex[ME]||[];
   Object.keys(ctx.ros).forEach(o=>{ if(o===ME) return; const th=ctx.ros[o].filter(p=>p.proj).sort((a,b)=>b.val-a.val).slice(0,6);
     mine.slice(0,4).forEach(g=>th.forEach(q=>{ const a=checkOffer(o,[g.id],[q.id],{bare:true}); if(a.err) return;
-      low.forEach(x=>{ if(x===g) return; const b=checkOffer(o,[g.id,x.id],[q.id],{bare:true}); if(b.err) return; n++; const nm=g.name+' and '+x.name+' for '+q.name;
-        if(b.theirChange<a.theirChange-0.15) why.push(nm+' reads '+b.theirChange+' for them, '+a.theirChange+' without '+x.name);
+      low.forEach(x=>{ if(x===g) return; const b=checkOffer(o,[g.id,x.id],[q.id],{bare:true,raw:true}); if(b.err) return; const h=b.theirChange<a.theirChange-0.15?checkOffer(o,[g.id],[q.id],{bare:true,tm:b.tm}):null; n++; const nm=g.name+' and '+x.name+' for '+q.name;
+        if(h && b.theirChange<h.theirChange-0.15) why.push(nm+' reads '+b.theirChange+' for them, '+h.theirChange+' without '+x.name);
         if(sits.indexOf(x)>=0 && b.planGain>a.planGain+0.15 && Math.abs(b.theirChange-a.theirChange)<0.05) why.push(nm+' gains '+b.planGain+', '+a.planGain+' without '+x.name); }); })); });
   mine.forEach(p=>{ n++; const v=myView(ctx,scaleT(seasonTotals(ctx,ME,[p],[]),1/ctx.tweeks)), d=100*(planWeekOf(ctx,v.prs,pl,false)-b0); const w='dropping '+p.name+' alone reads plus '+r1(d); if(d>=1) why.push(w); else if(d>0.3) notes.push(w); });
   return {ok:!why.length,tested:n,failed:why.length,why:why.slice(0,10),notes}; }
@@ -3508,7 +3509,7 @@ function checkOffer(o,giveIds,getIds,opt){ o=String(o); const ctx=CTXW; if(!ctx 
   // when you send more players than you get, they drop as many of their least useful players as their roster needs, and each spot you open is filled by a streamer unless your own bench fills it
   const extra=give.length-get.length, two=extra>0; let cuts=[]; if(two){ const over=ctx.ros[o].filter(p=>!isIL(p)).length+extra-ACTIVE; if(over>0){ const worst=ctx.ros[o].filter(p=>p.proj && !isIL(p)).sort((a,b)=>(a.val+14)*(ctx.ug[a.id]||0)-(b.val+14)*(ctx.ug[b.id]||0)); cuts=worst.filter(p=>!get.includes(p)).slice(0,Math.min(extra,over)); } } const cut=cuts[0]||null;
   const T0=seasonTotals(ctx,ME,myCut?give.concat([myCut]):give,get), Tm=scaleT(T0,1/ctx.tweeks), ks=two?Math.min(openSpots(ctx,ME,myCut?give.concat([myCut]):give,get),Math.max(0,extra-(T0.promoted||0))):0, streamed=ks>0; for(let i=0;i<ks;i++) TK.forEach(q=>Tm[q]+=ctx.stream[q]);
-  const To=scaleT(seasonTotals(ctx,o,get,give),1/ctx.tweeks); if(myCut) TK.forEach(q=>To[q]+=ctx.stream[q]); const ov={}; ov[o]=To; const v=myView(ctx,Tm,ov);
+  const tmO=(opt && opt.tm)||Tm; const To=scaleT(seasonTotals(ctx,o,get,give,{[ME]:tmO}),1/ctx.tweeks); if(myCut) TK.forEach(q=>To[q]+=ctx.stream[q]); const ov={}; ov[o]=To; const v=myView(ctx,Tm,ov);
   const gain=100*(planWeekOf(ctx,v.prs,pl,false)-env.basePlan)-ks*env.spotV; const broke=env.guard.filter(c=>env.hit(c,v.per[c],v.fav[c]));
   // 26.31. The floor, only when asked for, so the searches stay as fast as before. The lines are put back before anything else runs
   let flG=null, flA=null, flWho=null; const fillG=fillOf(ctx,get), builtG=get.filter(p=>!fillG.some(x=>x.p===p)).map(p=>({p,r:builtRole(ctx,p)})).filter(x=>x.r), soldG=give.map(p=>({p,r:builtRole(ctx,p)})).filter(x=>x.r); if(opt && opt.floor){ const sw=[]; try{ FILL_LOW=fillG.length>0 || builtG.length>0; get.forEach(p=>{ const l=floorLine(p); if(l){ sw.push([p,p.proj]); p.proj=l; } }); flWho=sw.map(x=>x[0].name); fillG.concat(builtG).forEach(x=>{ if(flWho.indexOf(x.p.name)<0) flWho.push(x.p.name); });
@@ -3518,7 +3519,7 @@ function checkOffer(o,giveIds,getIds,opt){ o=String(o); const ctx=CTXW; if(!ctx 
     finally{ FILL_LOW=false; sw.forEach(x=>{ x[0].proj=x[1]; }); } }
   const EG=edgeOf(ctx,pl,give,get,v);
   if(gain<0.3) stops.push('plan gain under 0.3'); if(broke.length) stops.push('breaks '+broke.map(c=>CATS[c]).join(' ')+', so at best a pivot');
-  const typ=Object.assign({},ctx.typ); typ[ME]=Tm; typ[o]=To; const so=strength(ctx,o,typ), dop=so.per.map((x,c)=>100*(x-ctx.base[o].per[c])), fitF=fitOf(o,give,get,dop);
+  const typ=Object.assign({},ctx.typ); typ[ME]=tmO; typ[o]=To; const so=strength(ctx,o,typ), dop=so.per.map((x,c)=>100*(x-ctx.base[o].per[c])), fitF=fitOf(o,give,get,dop);
   const swaps=swapsOf(give,get).map(x=>({give:x.give?x.give.name:null,get:x.get?x.get.name:null,room:x.look}));
   // a throw in he has to drop a better player for does nothing for him
   const throwNote=(cut && thG.length && thG.every(p=>p.rv<cut.rv))?'he would have to drop '+cut.name+' to take '+listWords(thG.map(p=>p.name))+', and '+cut.name+' is the better player, so the extra does nothing for him':null;
@@ -3528,9 +3529,10 @@ function checkOffer(o,giveIds,getIds,opt){ o=String(o); const ctx=CTXW; if(!ctx 
   // read worse the numbers are wrong and the deal is stopped. If your own gain is higher with him gone and no spot opened, that is bench order and not the trade, and the answer says so
   let bare=null, bareNote=null; if(two && !(opt && opt.bare)){ const th=100*(so.week-ctx.base[o].week); give.slice().sort((a,b)=>a.val-b.val).slice(0,extra).forEach(x=>{ if(bare) return;
       const z=checkOffer(o,give.filter(p=>p!==x).map(p=>p.id),get.map(p=>p.id),{bare:true}); if(z.err) return; bare={without:x.name,planGain:z.planGain,theirChange:z.theirChange,nineCatAfter:z.nineCatAfter};
-      if(th<z.theirChange-0.15) stops.push('the numbers do not add up, adding '+x.name+' should never make their team worse, so do not trust this deal');
+      const zh=th<z.theirChange-0.15?checkOffer(o,give.filter(p=>p!==x).map(p=>p.id),get.map(p=>p.id),{bare:true,tm:Tm}):null;
+      if(zh && !zh.err && th<zh.theirChange-0.15) stops.push('the numbers do not add up, adding '+x.name+' should never make their team worse, so do not trust this deal');
       if(!streamed && gain>z.planGain+0.15) bareNote='without '+x.name+' the deal gains '+z.planGain+', the rest is only who sits on your bench'; }); }
-  return {bare,bareNote,catChange:EG.cat,edge:EG.edge,risk:EG.risk,mins:EG.mins,steady:EG.steady,planGain:r1(gain),nineCatBefore:pc(ctx.view0.weekN),nineCatAfter:pc(v.weekN),floorGain:flG,floorAfter:flA,floorWho:flWho,floorSafe:flG==null?null:flG>=0,fillWho:fillG.map(x=>x.p.name),builtWho:builtG.map(builtRow),soldBuilt:soldG.map(builtRow),fillBehind:fillG.map(x=>x.r.who.map(q=>q.name).join(' and ')),fillFrom:fillG.map(x=>x.r.from),fillPin:fillG.map(x=>!!x.r.pin),theirChange:r1(100*(so.week-ctx.base[o].week)),look:r1(100*(fair.look-1)),face:pc(face.look),faceNeed:pc(face.need),room:pc(room.look),roomFair:room.ok,roomOver:!!room.giveMore,roomEasy:room.easy,roomWhy:room.ok?null:room.words,swaps,fit:fitF?fitF.fit:null,fitsNotes:!!(fitF&&fitF.on),fitWhy:fitF?fitF.why:[],myDrop:tossed?tossed.name:null,throwIn:thG.concat(thR).map(p=>p.name),throwNote,josh:js,broke:broke.map(c=>CATS[c]),slips:broke.map(c=>({c:CATS[c],from:r1(100*ctx.view0.per[c]),to:r1(100*v.per[c])})),cut:cut?listWords(cuts.map(p=>p.name)):null,streamer:two?(streamed?'a waiver level streamer fills the open spot':(T0.promoted?'your own bench fills the open spot, no streamer counted':'no roster spot opens, your roster is still full, so no streamer is counted')):null,overpay:over,draft:draftWarn(give,get),prone:prone.map(p=>p.name),seen:give.concat(get).map(p=>({name:p.name,rank:p.seenRank!=null?Math.round(p.seenRank):null,breakout:p.breakout?p.breakout.dir:null,prone:!!(p.prone&&p.prone.on)})),perGame:perGame(give,get,streamed?ctx.stream:null),trend:{give:give.map(p=>({name:p.name,lab:trendLab(p)||null,mp:p.trend?p.trend.mp:null,v:p.trend?p.trend.v:null})),get:get.map(p=>({name:p.name,lab:trendLab(p)||null,mp:p.trend?p.trend.mp:null,v:p.trend?p.trend.v:null}))},listed:!stops.length,stops}; }
+  return {bare,bareNote,tm:(opt && opt.raw)?Tm:undefined,catChange:EG.cat,edge:EG.edge,risk:EG.risk,mins:EG.mins,steady:EG.steady,planGain:r1(gain),nineCatBefore:pc(ctx.view0.weekN),nineCatAfter:pc(v.weekN),floorGain:flG,floorAfter:flA,floorWho:flWho,floorSafe:flG==null?null:flG>=0,fillWho:fillG.map(x=>x.p.name),builtWho:builtG.map(builtRow),soldBuilt:soldG.map(builtRow),fillBehind:fillG.map(x=>x.r.who.map(q=>q.name).join(' and ')),fillFrom:fillG.map(x=>x.r.from),fillPin:fillG.map(x=>!!x.r.pin),theirChange:r1(100*(so.week-ctx.base[o].week)),look:r1(100*(fair.look-1)),face:pc(face.look),faceNeed:pc(face.need),room:pc(room.look),roomFair:room.ok,roomOver:!!room.giveMore,roomEasy:room.easy,roomWhy:room.ok?null:room.words,swaps,fit:fitF?fitF.fit:null,fitsNotes:!!(fitF&&fitF.on),fitWhy:fitF?fitF.why:[],myDrop:tossed?tossed.name:null,throwIn:thG.concat(thR).map(p=>p.name),throwNote,josh:js,broke:broke.map(c=>CATS[c]),slips:broke.map(c=>({c:CATS[c],from:r1(100*ctx.view0.per[c]),to:r1(100*v.per[c])})),cut:cut?listWords(cuts.map(p=>p.name)):null,streamer:two?(streamed?'a waiver level streamer fills the open spot':(T0.promoted?'your own bench fills the open spot, no streamer counted':'no roster spot opens, your roster is still full, so no streamer is counted')):null,overpay:over,draft:draftWarn(give,get),prone:prone.map(p=>p.name),seen:give.concat(get).map(p=>({name:p.name,rank:p.seenRank!=null?Math.round(p.seenRank):null,breakout:p.breakout?p.breakout.dir:null,prone:!!(p.prone&&p.prone.on)})),perGame:perGame(give,get,streamed?ctx.stream:null),trend:{give:give.map(p=>({name:p.name,lab:trendLab(p)||null,mp:p.trend?p.trend.mp:null,v:p.trend?p.trend.v:null})),get:get.map(p=>({name:p.name,lab:trendLab(p)||null,mp:p.trend?p.trend.mp:null,v:p.trend?p.trend.v:null}))},listed:!stops.length,stops}; }
 /* Vikas, Nov 4 2026. What if, on the roster you really have now.
    setRoster takes your roster as Yahoo shows it today, a list of [player id, slot, status], and rebuilds every number on it, the trade snapshot too.
    Nothing is saved. A reload goes back to the last scan. whatIf scores adds and drops on top of the roster in use, for this week and the season, without changing anything */

@@ -19,6 +19,13 @@ Live site at https://ninecatwarroom.vercel.app
 * scan/fetch-games.js reads ESPN box scores into data/games.json each night, numbers only.
 * scan/fetch-history.js reads every box score of last season and this season into data/history.json, numbers only, for the trend graphs.
 
+## Version 26.58 (branch main), Dec 24 2026, the four flagged deals
+The nightly self test flagged 4 of 1,311 deals by 0.2 to 0.3
+* The cause. Who sits for the other team was picked against his roster before the deal and scored against his roster after it. The test also blamed the other team for changes on his own bench
+* The fix. The other team's bench is now picked against the same roster the deal is scored on, and a thrown in player is counted only when he helps by a tenth of a point or more. The guard and the test hold his own side still when they compare
+* Tested on the Dec 17, 21, 23 and 24 rosters, 0 of 1,311 fail on each. With the 26.56 bug put back 166 fail. The trade cards, the week number and the average week did not change on the Dec 24 roster
+* Known and left alone. Dropping Thybulle alone reads plus 0.6 on the Dec 24 roster, bench order between two close players, so deals that send him can read up to 1.7 high. The answer names that part. A wider fix that always sat the least missed man was tried, it reshuffled the cards and slowed the page, so it was not shipped
+
 ## Version 26.57 (branch main), Dec 23 2026, a free player never hurts a team
 Vikas caught it on Mitchell and Harris for Murray. Haziq read down 5.3 with Harris thrown in and down 4.2 without him, and the gain here read 3.2 against 2.9
 * The cause. The season numbers count each team's best 15. Harris ranked just above Dillon Brooks, so he pushed Brooks out for Haziq and his points fell from 815 to 789 a week. In real life Harris would sit
