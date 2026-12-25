@@ -19,6 +19,11 @@ Live site at https://ninecatwarroom.vercel.app
 * scan/fetch-games.js reads ESPN box scores into data/games.json each night, numbers only.
 * scan/fetch-history.js reads every box score of last season and this season into data/history.json, numbers only, for the trend graphs.
 
+## Version 26.60 (branch main), Dec 25 2026, the background search is back to its old speed
+Trying who sits made the search for bigger deals on each manager page about four times slower
+* A quick look at each deal comes first, and only deals near the bar get the full score. Of 5,974 random deals that clear the bar one was skipped, a gain of 0.5
+* A one for two on a manager page is listed the way it is sent, with the player who has to go named, instead of adding him to the deal
+
 ## Version 26.59 (branch main), Dec 25 2026, the full audit fixes
 A second chat audited the whole app, reproduced every fault below on real rosters, and fixed them together
 * The best 15. The 15 players counted for his team were ranked one at a time by general value, so the wrong man sat and dropping a bench player for nothing read as a gain. Every season number now tries who sits, before and after, on his own plan week (bestSit). A deal is measured from the team he would really play
