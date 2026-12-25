@@ -386,6 +386,10 @@ function project(p,scan){
 }
 function elig(pos){ const s=[]; SLOTS.forEach((sl,i)=>{ if(sl==='Util' || (sl==='G'&&(pos.includes('PG')||pos.includes('SG'))) || (sl==='F'&&(pos.includes('SF')||pos.includes('PF'))) || pos.includes(sl)) s.push(i); }); return s; }
 const isIL=p=>/^IL/.test(p.slot||'');
+/* Vikas, Dec 25 2026, version 26.61. A player tagged out who is due back within a couple of days was cut 20 to 25 percent on the room score, the box score and the value scale, the same as
+   a player with no date at all, while one out for a month lost less. Doncic fell from second in the league to sixth over a two day thigh bruise, so Mitchell for him read near fair.
+   Now a return date with nothing missed counts as an ordinary day to day tag */
+const soonBack=p=>!!p.ret && isOut(p);
 const isOut=p=>/^(O|OUT|INJ|NA|SUSP|OFS|IR)$/i.test(p.status||'');
 const isDoubt=p=>/^(D|DOUBT|DOUBTFUL)$/i.test(p.status||'');
 // a game time call or day to day, the mildest tag
@@ -736,7 +740,7 @@ function seenValues(ctx){ const all=Object.values(ctx.U), tg={}, most={};
     if(p.v14!=null && p.g14>=3) v*=1+clamp((p.v14-p.val)/40,-0.08,0.08);
     // a return date costs value by the share of the rest of the season it takes away, from nothing for a date before opening night to three quarters for a player who is done for the year
     const miss=(p.ret && ctx.tdays && ctx.tdays.length)?ctx.tdays.filter(d=>d<p.ret).length/ctx.tdays.length:0;
-    if(miss>0) v*=1-0.75*miss; else if(isOut(p)) v*=0.75; else if(p.status && !/^P$/i.test(p.status)) v*=0.96;
+    if(miss>0) v*=1-0.75*miss; else if(soonBack(p)) v*=0.96; else if(isOut(p)) v*=0.75; else if(p.status && !/^P$/i.test(p.status)) v*=0.96;
     // Vikas, Nov 4 2026. Injury prone, from games played over the last two seasons (last 60 percent, the one before 40) blended with this season.
     // Under about 65 of 82 games is prone, and managers mark him down for it, up to 10 percent at 50 of 82 or fewer (the divisor was 0.29 until v26.13, which reached the full cut at 41 games)
     const pr=p.prone; if(pr && pr.on) v*=1-0.10*clamp((PRONE0-pr.share)/(15/82),0,1);
@@ -797,7 +801,7 @@ function faceValues(ctx){ const all=Object.values(ctx.U), P2=D.prior2&&D.prior2.
     if((pickOf[k] && pickOf[k]<=40) || LEGEND.has(k)) v*=1.06;
     v*=rostOf(p);
     const miss=(p.ret && ctx.tdays && ctx.tdays.length)?ctx.tdays.filter(d=>d<p.ret).length/ctx.tdays.length:0;
-    if(miss>0) v*=1-0.6*miss; else if(isOut(p)) v*=0.8; else if(isIL(p)) v*=0.9; else if(p.status && !/^P$/i.test(p.status)) v*=0.97;
+    if(miss>0) v*=1-0.6*miss; else if(soonBack(p)) v*=0.97; else if(isOut(p)) v*=0.8; else if(isIL(p)) v*=0.9; else if(p.status && !/^P$/i.test(p.status)) v*=0.97;
     p.fv=Math.max(1,v); });
   const fs=all.map(p=>p.fv).sort((a,b)=>b-a); ctx.fvStar=fs[Math.min(fs.length-1,29)]||42; }
 /* does an offer look fair to them on face value. A is what they get, B is what they give, best player weighted most, the same way as the value scale.
@@ -872,7 +876,7 @@ function roomValues(ctx){ const all=Object.values(ctx.U);
     // 26.25. His room score before any cut for missed games or a teammate due back. His real place on the room line is ranked on this
     p.rvH=v;
     const miss=(p.ret && ctx.tdays && ctx.tdays.length)?ctx.tdays.filter(d=>d<p.ret).length/ctx.tdays.length:0;
-    if(miss>0) v*=1-0.6*miss; else if(isOut(p)) v*=0.8; else if(isIL(p)) v*=0.9; else if(p.status && !/^P$/i.test(p.status)) v*=0.97;
+    if(miss>0) v*=1-0.6*miss; else if(soonBack(p)) v*=0.97; else if(isOut(p)) v*=0.8; else if(isIL(p)) v*=0.9; else if(p.status && !/^P$/i.test(p.status)) v*=0.97;
     // the teammate cut is for role players. The room does not mark a top 50 name down because a teammate is coming back
     // Vikas, Nov 6 2026, version 26.16. And only a teammate at his own spot, a guard coming back does not cut a center
     p.rvBack=p.rvRank<=50?0:teammatesBack(ctx,p,true).length; if(p.rvBack) v*=1-Math.min(0.16,ROOM_BACK*p.rvBack);
@@ -2846,7 +2850,7 @@ const ideaSlip=x=>x.r.planGain>=0.3 && x.r.roomFair && ideaFair(x) && ideaClean(
    IDEAKEY with a stamp of the scan, the plan and the notes, so the next visit only scores the kept deals again. The stops below are matched by their words, so a
    reworded stop in checkOffer has to be reworded here too */
 const IDEA_HARD=/is a hard no|is not yours|not on that team|is hurt|is held|never offered|drop rules|only makes room|insults them|under 3 centers|under 2 centers|asking price|injury prone|checker handles|lose by Josh|plan gain under|star for parts|the room will|no deals with|sits on your IL/;
-const ideaSig=cw=>{ let mg=''; try{ mg=localStorage.getItem(MGKEY)||''; }catch(e){} const pl=planOf(); return ['rm16',cw.scan.at,(pl.roles||[]).join(','),mg.length,(MG&&MG.made)||'',[...NEVER].sort().join(','),JSON.stringify(HOLD),JSON.stringify(ASK),TIERSIG(),JSON.stringify(NOOFFER),JSON.stringify(NODEAL)].join('|'); };
+const ideaSig=cw=>{ let mg=''; try{ mg=localStorage.getItem(MGKEY)||''; }catch(e){} const pl=planOf(); return ['rm17',cw.scan.at,(pl.roles||[]).join(','),mg.length,(MG&&MG.made)||'',[...NEVER].sort().join(','),JSON.stringify(HOLD),JSON.stringify(ASK),TIERSIG(),JSON.stringify(NOOFFER),JSON.stringify(NODEAL)].join('|'); };
 const TIERSIG=()=>[...TTRADE].sort().join(',')+'/'+[...TFLOAT].sort().join(',');
 function ideaSearch(cw,o,fresh){ if(!TR || !cw) return; TR.ideaS=TR.ideaS||{}; if(TR.ideaS[o]) return; if(noDealT(o,cw.now && cw.now.date)){ TR.ideaS[o]={busy:false,pct:100,keep:[],slip:[],tried:0,blocked:true}; return; } const m=MG && MG.teams[o], trRef=TR, qP=planOf(), qB=planWeekOf(cw,cw.view0.prs,qP,false), S=TR.ideaS[o]={busy:true,pct:0,keep:[],slip:[],tried:0}, seen={};
   const kOf=(give,get)=>give.map(p=>p.id).sort().join('.')+'>'+get.map(p=>p.id).sort().join('.');

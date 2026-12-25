@@ -19,6 +19,12 @@ Live site at https://ninecatwarroom.vercel.app
 * scan/fetch-games.js reads ESPN box scores into data/games.json each night, numbers only.
 * scan/fetch-history.js reads every box score of last season and this season into data/history.json, numbers only, for the trend graphs.
 
+## Version 26.61 (branch main), Dec 25 2026, the room score stops marking down stars who are back in a day or two
+A player tagged out but due back before a trade could even clear lost 20 percent of his room score, the same as a player with no return date. A top two player in the league read as a mid first rounder, so unfair star deals looked fair
+* A return date with no games missed now costs 3 percent, the same as a day to day tag. A real absence still costs by the share of games missed. No date at all still costs 20 percent
+* Fixed in all three places, the nine cat room score, the box score value and the value scale
+* 17 players moved, all of them due back within two days. Projections and trade gains did not change, only what the room sees
+
 ## Version 26.60 (branch main), Dec 25 2026, the background search is back to its old speed
 Trying who sits made the search for bigger deals on each manager page about four times slower
 * A quick look at each deal comes first, and only deals near the bar get the full score. Of 5,974 random deals that clear the bar one was skipped, a gain of 0.5
