@@ -19,6 +19,21 @@ Live site at https://ninecatwarroom.vercel.app
 * scan/fetch-games.js reads ESPN box scores into data/games.json each night, numbers only.
 * scan/fetch-history.js reads every box score of last season and this season into data/history.json, numbers only, for the trend graphs.
 
+## Version 26.59 (branch main), Dec 25 2026, the full audit fixes
+A second chat audited the whole app, reproduced every fault below on real rosters, and fixed them together
+* The best 15. The 15 players counted for his team were ranked one at a time by general value, so the wrong man sat and dropping a bench player for nothing read as a gain. Every season number now tries who sits, before and after, on his own plan week (bestSit). A deal is measured from the team he would really play
+* One for two deals. The man he drops was added to what the other team gets. He now goes to waivers, he is the one the best 15 leaves out, and myDrop and dropNote name him
+* The range. Every gain shows its normal error and a call, too close to call, likely gain or clear gain (errOf). The error came from 7,193 random trades on last season scored on what really happened after them
+* Fill ins and pinned risers. The mark down is out of the gain and stays in the floor, the warnings and the checks. A gain that only stands while a borrowed role lasts is called only if the role lasts
+* Return dates. A later return date used to raise a player's share of the games left. It can only cost games now, and the season view waits 7 days past the ESPN date, since 63 past dates ran early. The gap between healthy and injury prone players is halved (avS)
+* Tagged players. An injury tag could raise a player's minutes. It cannot now
+* Season odds ran too sure, 75 percent calls were won 71 percent of the time, so they are pulled toward even by 1.25 (SEACAL)
+* One lock rule everywhere, 65 percent of an average week, solid at 75, build target 60. The count of teams he is favored against no longer decides it
+* The background search got last season's file and the plan, so cards and the checker agree on every listed deal
+* Pickups. The week gain on a card is worked out like the header and the what if. When the drop rules let nobody go the page names the player who adds least and says the drop is his call, before it said no free agent was found
+* Routes to five shows only deals that pass his own checks. The header week number is for the best lineup the page names. A warning shows when the trade rosters are older than the page. A game left hurt is left out of the minutes label. Fantasy playoff games are in the checkOffer answer. Trade cards no longer push the page wider than a phone screen
+* The self test now also covers every single drop at 0.15, every listed card against the checker, return dates and the room score. Passes on the Dec 24 and Dec 25 rosters
+
 ## Version 26.58 (branch main), Dec 24 2026, the four flagged deals
 The nightly self test flagged 4 of 1,311 deals by 0.2 to 0.3
 * The cause. Who sits for the other team was picked against his roster before the deal and scored against his roster after it. The test also blamed the other team for changes on his own bench
@@ -27,8 +42,8 @@ The nightly self test flagged 4 of 1,311 deals by 0.2 to 0.3
 * Known and left alone. Dropping Thybulle alone reads plus 0.6 on the Dec 24 roster, bench order between two close players, so deals that send him can read up to 1.7 high. The answer names that part. A wider fix that always sat the least missed man was tried, it reshuffled the cards and slowed the page, so it was not shipped
 
 ## Version 26.57 (branch main), Dec 23 2026, a free player never hurts a team
-Vikas caught it on Mitchell and Harris for Murray. Haziq read down 5.3 with Harris thrown in and down 4.2 without him, and the gain here read 3.2 against 2.9
-* The cause. The season numbers count each team's best 15. Harris ranked just above Dillon Brooks, so he pushed Brooks out for Haziq and his points fell from 815 to 789 a week. In real life Harris would sit
+Vikas caught it on Mitchell and Harris for Murray. The other team read down 5.3 with Harris thrown in and down 4.2 without him, and the gain here read 3.2 against 2.9
+* The cause. The season numbers count each team's best 15. Harris ranked just above Dillon Brooks, so he pushed Brooks out for another manager and his points fell from 815 to 789 a week. In real life Harris would sit
 * The fix. When a move brings a team more players than its counted 15 can hold, the team is scored with the new players counted and with them benched, and the better way for that team stands. It sits in seasonTotals, under every trade, pickup and drop number
 * The guard. checkOffer scores every deal that sends an extra player a second time without him (bare in the answer). If the extra makes the other team read worse, the deal is stopped as numbers that do not add up. If the gain is only bench order, the answer says so
 * The test. NCWMoves.engineCheck() tries about 1,300 deals on the current rosters. The nightly scan runs it after every deploy, ok has to be true. The 26.56 engine fails it 169 times, 26.57 passes
@@ -49,7 +64,7 @@ Vikas caught it on Mitchell and Harris for Murray. Haziq read down 5.3 with Harr
 Vikas caught it on a Garland deal. Quickley and Stirtz for Garland read plus 2.3 while Quickley for Garland alone read minus 1.6, so the gain came from Stirtz leaving his roster, not from the trade
 * The cause. The season numbers count each team's best 15 players. A spot was scored as value plus 14 times the share of days he plays, which measures a player against an empty spot. That let a durable waiver level player outrank a better player who misses more games. Stirtz sat inside his counted 15 and Holiday sat outside, so any move that removed Stirtz let Holiday back in and read as a gain
 * The fix. A spot is scored against what an open spot really gets, the waiver level line at the fill rate (capRef, about minus 4.2 on the Dec 21 scan). One function, capScore
-* Tested on the Dec 21 08.31 UTC scan, before and after. Dropping Stirtz alone, plan week 69 to 72 before, 71 to 71 after. Quickley and Stirtz for Garland, plus 2.3 before, minus 0.5 after. Quickley for Garland, minus 1.6 before, minus 0.7 after. Mitchell and Stirtz for Murray, 6.5 before, 3.9 after, against 3.8 without Stirtz. Diabate for Sharpe and Bridges with Stirtz dropped, 2.5 before, 0.1 after. The Nitin deal, 4.7 before, 5.1 after
+* Tested on the Dec 21 08.31 UTC scan, before and after. Dropping Stirtz alone, plan week 69 to 72 before, 71 to 71 after. Quickley and Stirtz for Garland, plus 2.3 before, minus 0.5 after. Quickley for Garland, minus 1.6 before, minus 0.7 after. Mitchell and Stirtz for Murray, 6.5 before, 3.9 after, against 3.8 without Stirtz. Diabate for Sharpe and Bridges with Stirtz dropped, 2.5 before, 0.1 after. The another manager deal, 4.7 before, 5.1 after
 * His own baseline moves with it, average week 65 to 66 and plan week 69 to 71, because Holiday is counted again. The week number does not change, it reads the real roster
 * Other teams change too. A hurt star with a return date now counts ahead of a healthy waiver level player, Kawhi Leonard, Fox, Banchero, Butler and Jalen Williams are counted again
 * CALV stays 26.54, the week forecast and its check against past weeks do not read the counted 15
@@ -97,12 +112,12 @@ Vikas, Dec 15 2026. He asked that every player be judged on two things apart, is
 
 ## Version 26.51 (branch main), Dec 8 2026, a hurt player with a return date is counted as back
 
-Vikas, Dec 8 2026. Against Aditya the week forecast read 86 percent while five of Aditya's players were out with a return date of Thursday. Each of them counted 60 percent a game. Vikas asked that every matchup forecast assume a returning player is in, and that it never be fooled by players left on the bench.
+Vikas, Dec 8 2026. Against another manager the week forecast read 86 percent while five of another manager's players were out with a return date of Thursday. Each of them counted 60 percent a game. Vikas asked that every matchup forecast assume a returning player is in, and that it never be fooled by players left on the bench.
 
 * A hurt player whose news has a return date counts as playing from that date like a healthy player, 96 percent a game. It was 60 percent. This holds for both teams
 * A hurt player with no return date still counts zero for the week
 * Nothing changed in how lineups are read. Each team's best ten are picked from the whole roster every day, so a bench or IL spot never hides a player
-* The week forecast, the Monday call, the pickups week score and the swing line move with it. The Aditya forecast reads about 79 percent on the Dec 8 scan. Season numbers, trade gains, the room and the floor do not change
+* The week forecast, the Monday call, the pickups week score and the swing line move with it. That forecast reads about 79 percent on the Dec 8 scan. Season numbers, trade gains, the room and the floor do not change
 * CALV is 26.51, so the past week checks are worked out again with the new rule
 * Fallback branch fallback-v26-50-before-return-in holds 26.50
 
@@ -188,7 +203,7 @@ Vikas, Nov 22 2026. The league section should be the same for everyone and reali
 * Outlook is the cats a week expected from here against the whole league, and the place by it. It blends the players (every line from this season, the last 30, 14 and 7 days, minutes and injuries) with the real weeks (the share of the league each team really beat in every cat, from data/results.json)
 * Real weeks count weeks over weeks plus 10, half at most, times the share of the current roster that was on the team in those weeks (data/starts.json). The gap moves that team's chance in that cat in every matchup still to play, so the outlook moves a little after every finished week
 * Top 4 and the projected cat wins are simulated from the same blend. The live week is still played from its score
-* The table is the same from any seat on the same scan. A copy on older data will differ, which is what made Rishi's copy disagree
+* The table is the same from any seat on the same scan. A copy on older data will differ, which is what made another manager's copy disagree
 * Not changed. Trade gains, the floor, pickups and his cat chances still run on the players alone. The 10 and the one half cap are starting choices, a back test against the finished weeks should tune them
 
 ## Version 26.44 (branch main), Nov 22 2026, NBA depth charts and top news on the Teams tab
@@ -341,7 +356,7 @@ Vikas, Nov 19 2026. A trade has to be realistic. If the players he gets keep pla
 
 ## Version 26.30 (branch main), Nov 18 2026, the checklist filters at once
 
-Vikas saw 0 deals after ticking Doncic, Giddey and Davion Mitchell on Rishi's page, the page jumped down and back on every click, and the checklist said hurt next to some names. Every tick ran the whole trade search again, about 88,000 deals for Rishi, so the page showed results from a search that had not caught up.
+Vikas saw 0 deals after ticking Doncic, Giddey and Davion Mitchell on another manager's page, the page jumped down and back on every click, and the checklist said hurt next to some names. Every tick ran the whole trade search again, about 88,000 deals for another manager, so the page showed results from a search that had not caught up.
 
 * The searches no longer use the checklist. They find every deal once, and the checklist only filters what is shown, so a tick or untick shows at once and the page stays where it was
 * The same rule as 26.29, a deal shows when at least one player you would get is ticked
@@ -401,16 +416,16 @@ Vikas asked why Best trades showed gains near 2 while a manager page showed gain
 
 ## Version 26.25 (branch main), Nov 13 2026, the swaps have to match, and a hot waiver pickup is not a proven player
 
-Vikas saw Mitchell and Kyrie for Jamal Murray and Duncan Robinson on Haziq's page and said it was not close to fair. Robinson is a waiver pickup, Kyrie is far better, and the league would say he got destroyed. He said a step down on one swap is fine, but it has to be about what he steps up on the other, a little here and there. The checker had already flagged the deal twice, the box score at 113 and Kyrie for Robinson as a straight downgrade, and the manager page listed it anyway.
+Vikas saw Mitchell and Kyrie for Jamal Murray and Duncan Robinson on another manager's page and said it was not close to fair. Robinson is a waiver pickup, Kyrie is far better, and the league would say he got destroyed. He said a step down on one swap is fine, but it has to be about what he steps up on the other, a little here and there. The checker had already flagged the deal twice, the box score at 113 and Kyrie for Robinson as a straight downgrade, and the manager page listed it anyway.
 
-* Checked deals on a manager page now clear the same stops as the main lists, the box score cap of 110 and the swap rules. Before, the page only asked that the room score sat in the fair band. On the Nov 13 scan 64 of Haziq's 142 checked deals, 36 of Anshu's 107 and 28 of Nitin's 60 carried one of those stops
+* Checked deals on a manager page now clear the same stops as the main lists, the box score cap of 110 and the swap rules. Before, the page only asked that the room score sat in the fair band. On the Nov 13 scan 64 of another manager's 142 checked deals, 36 of another manager's 107 and 28 of another manager's 60 carried one of those stops
 * Gap match. In a two for two the swaps are paired best for best and lesser for lesser by room score, and what you step up on one has to cancel what you step down on the other within 3 points of room score, either way. This takes the place of the flat rule that a second swap 25 percent down on the box score is never listed. checkOffer names both steps and how far apart they are. A second swap that is an insult to him is still never listed
 * With a manager the notes mark win only, the gap rule guards your side alone, since those are deals you make only when you clearly win. The worker now gets that one label from the notes, nothing else new
 * A throw in is judged by a player's real place on the room score, name, draft pick, age and rostered percent counted and before any injury cut. It used to be the better of his two season ranks on the bare line, which put Duncan Robinson 76th after 11 hot games. His real place is 112th, so he is a throw in
 * The same rule now covers your own floating players. Larsson at 154 and Diabate at 116 are throw ins the way the room sees them. Your trade only players still count in full and your droppable tier is still always a throw in. Without this the fix above listed deals like Mitchell and Larsson for Murray and Robinson as fair when they are light to him
 * On the Nov 13 scan Mitchell and Kyrie for Murray and Robinson reads room 121, a veto, where it read 106. Randle and Tatum for Gilgeous-Alexander and Robinson reads 119, Mitchell and Randle for Sengun and Robinson 118, Murphy and Randle for Ball and Hart 112 with the swaps 6.7 apart
-* His three open offers to Anshu and the Rishi counter read the same as before, none of them holds a floating player or a pickup that moved
-* With his notes of Nov 11 the manager pages keep Haziq 57 deals, Anshu 39, Nitin 24, Chris 20, Vinny 5 and Rishi 2, none with a swap or box score stop. Best trades is empty on this scan and says so, the two deals it held both overpaid in the room
+* His three open offers to another manager and one counter read the same as before, none of them holds a floating player or a pickup that moved
+* With his notes of Nov 11 the manager pages keep a different count for each manager and another manager 2, none with a swap or box score stop. Best trades is empty on this scan and says so, the two deals it held both overpaid in the room
 * The saved Checked deals in the browser carry a new stamp, so every manager page searches again once
 * Tested on the local copy on the Nov 13 08.32 scan with and without his notes. Workers and the single page search give the same lists, 400 random offers with no error, every manager page opened and its cards tapped with no bad text, lint unchanged at the same eight old warnings
 * Fallback branch fallback-v26-25-before-gap-match holds 26.24
@@ -432,7 +447,7 @@ Vikas saw Randle, Tatum and Kris Dunn for Wembanyama and Durant read room 102, f
 
 * The room line is now points 1, rebounds 1.2, assists 1.5, threes 1, steals 4 and blocks 4 a game, minus 1 a turnover, plus 1.5 for each make above or below a league average shooter on his own attempts, field goals at 47 percent and free throws at 78
 * Everything else about the room is unchanged, the name bonus, draft pick, age, rostered percent, missed games, teammates due back, the fair band of 94 to 106, the veto line at 112 and star for parts
-* On the Nov 12 scan that deal reads 86 and star for parts instead of 102. Randle for Durant reads 86 instead of 98. Mitchell for Jamal Murray reads 91, light to Haziq, instead of 99. The deal the league vetoed on Nov 5, Mitchell and Randle for Murray and Mitchell Robinson, still reads as a veto at 114
+* On the Nov 12 scan that deal reads 86 and star for parts instead of 102. Randle for Durant reads 86 instead of 98. Mitchell for Jamal Murray reads 91, light to another manager, instead of 99. The deal the league vetoed on Nov 5, Mitchell and Randle for Murray and Mitchell Robinson, still reads as a veto at 114
 * Wembanyama is first on the room line, then Doncic and Jokic. Randle sits 46th, close to where Josh has him
 * The words on the cards and in How this works say all nine cats in place of points, rebounds and assists
 * The saved Checked deals in the browser carry a new stamp, so every manager page searches again once
@@ -452,7 +467,7 @@ Vikas asked that every variation with a manager be current on the stats of the l
 * The words under Best trades no longer say Kyrie is never offered and Boozer is held, which stopped being true in 26.19
 * Fixed in passing, two searches running side by side could each save over the other
 * No change to any score formula, the room, the plan cats or the main lists
-* Tested on the local copy on the Nov 11 18.23 scan with his notes. Keeps every lock, Haziq 111, Anshu 57, Nitin 18, Chris 17, Rishi 16, Vinny 10, the same deals the offline search found. A reload scored the saved list in a third of a second. 360 random offers with no error, every button tapped with no console error, lint unchanged at the same eight old warnings
+* Tested on the local copy on the Nov 11 18.23 scan with his notes. Keeps every lock, a different count for each manager, the same deals the offline search found. A reload scored the saved list in a third of a second. 360 random offers with no error, every button tapped with no console error, lint unchanged at the same eight old warnings
 * Fallback branch fallback-v26-22-before-live-search
 
 ## Version 26.21 (branch main), Nov 11 2026, every checked variation on each manager page
@@ -492,7 +507,7 @@ Vikas asked for the trades page to show only the trades that stay on plan, the p
 * Fixed, Make this my plan on a manager's page. The button carried only the card's place in that manager's list and the page looked it up in the main pivot list, so it adopted a different pivot or did nothing. It now adopts the pivot on the card
 * Tiers in data/plan.json on his word. Kyrie joined trade only, Larsson moved up to floating with a five game review, Hayes is the first drop
 * No change to any score formula, the room, the face value check or the plan cats
-* Tested on the local copy on the Nov 11 scan with his notes loaded. The three win only managers list nothing today, the best deal their notes allow gains 2.0. The main list shows the two Anshu deals and two Haziq deals as pivots. A deal that sends Kyrie now scores with no stop, a deal that sends Yaxel for a lesser player is stopped with the equal value line. 360 random offers and 40 random adds and drops with no error, every button tapped with no console error, lint unchanged at the same eight old warnings
+* Tested on the local copy on the Nov 11 scan with his notes loaded. The three win only managers list nothing today, the best deal their notes allow gains 2.0. The main list shows the two another manager deals and two another manager deals as pivots. A deal that sends Kyrie now scores with no stop, a deal that sends Yaxel for a lesser player is stopped with the equal value line. 360 random offers and 40 random adds and drops with no error, every button tapped with no console error, lint unchanged at the same eight old warnings
 * Fallback branch fallback-v26-19-before-manager-stance
 
 ## Version 26.18 (branch main), Nov 11 2026, box scores, deeper free agents and every live matchup
@@ -533,7 +548,7 @@ Vikas pointed out that Randle and Larsson for George and Reid had come out as fa
 * Yahoo's rostered percent is status. 100 percent carries 5 percent more on face value and the room score, 75 is even, 50 carries 5 less and 20 carries 11 less. Reid at 85 percent now reads as a real player and Larsson at 17 as a waiver pickup, so the pair comes out at 68 on its own
 * Teammate due back cuts a role player only when the teammate plays his spot. Guards are one group, forwards another, centers a third. A guard coming back no longer cuts a center
 * One for two. The search tries one for one, two for two, two for one and one for two. In a one for two your least useful player the drop rules allow is dropped to make room, the deal is scored with that drop made, the card names him with a Drop chip, and marking it made drops him too. checkOffer picks the same drop and returns it as myDrop, so a one for two no longer needs a second run
-* Profile fit from your notes, 0 to 100 on every card with that manager. He gets a player he said he likes, 30 each up to 60. You get a player he said he would move, 20 each up to 40, read from move in managers.json, or a plain name under yes, which is how Anshu's were written. It helps a cat he is chasing, 15 each up to 30, a player at a spot he needs, 10, and a player he does not rate on your side takes 30 off. At 50 or more the deal fits his notes, shows a Fits his notes chip, sits higher in every list by up to half again, needs 4 points less on the value scale and may lose by Josh's ranks by half again the usual margin. The room band and the box score never soften. By manager has a He would take section with the deals that fit, best fit first, and says so when none do. The workers get only the likes, moves, needs and dislikes, never the notes file
+* Profile fit from your notes, 0 to 100 on every card with that manager. He gets a player he said he likes, 30 each up to 60. You get a player he said he would move, 20 each up to 40, read from move in managers.json, or a plain name under yes, which is how another manager's were written. It helps a cat he is chasing, 15 each up to 30, a player at a spot he needs, 10, and a player he does not rate on your side takes 30 off. At 50 or more the deal fits his notes, shows a Fits his notes chip, sits higher in every list by up to half again, needs 4 points less on the value scale and may lose by Josh's ranks by half again the usual margin. The room band and the box score never soften. By manager has a He would take section with the deals that fit, best fit first, and says so when none do. The workers get only the likes, moves, needs and dislikes, never the notes file
 * The real nine cat change sits beside the plan gain on every card as a Nine cat chip
 * A tap on a manager's pivot on the By manager tab now marks and pitches that pivot. Before this it took the trade with the same number from the Best trades list
 * Loading a notes file now scores the trades again, so the fit shows at once
@@ -1022,7 +1037,7 @@ Fixes for the bugs found in the independent audit of Oct 5. The full list with e
 
 ## Version 6 (branch v12), Oct 4 2026
 
-* Small change later on Oct 4. The box that hid trades with Rohan and Vikas CoManaged Team is gone. It was a guess that Vik helps run that team. He does not, so it is now treated like every other team. Branch v11 holds the site as it was just before this change
+* Small change later on Oct 4. The box that hid trades with another manager and Vikas CoManaged Team is gone. It was a guess that Vik helps run that team. He does not, so it is now treated like every other team. Branch v11 holds the site as it was just before this change
 
 * Josh Lloyd's category calls now shape every stat line. They come from all 39 of his shows on file and sit in data/josh_cats.json, 176 players, 85 of them with a change to the line
 * His rank still decides how much a player is worth and how many games he is given. The calls decide which cats that value sits in. A call never changes games played
