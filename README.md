@@ -19,6 +19,16 @@ Live site at https://ninecatwarroom.vercel.app
 * scan/fetch-games.js reads ESPN box scores into data/games.json each night, numbers only.
 * scan/fetch-history.js reads every box score of last season and this season into data/history.json, numbers only, for the trend graphs.
 
+## Version 26.62 (branch main), Dec 28 2026, truer minutes, a legal 15 in the week, and a check on every deal
+Vikas asked for a full check of the trade engine after the numbers looked off. Five faults were reproduced and fixed
+* Short runs no longer move a player's minutes when his season box scores are on file. On two seasons the plain blend missed the next 45 days by 2.5 minutes, the two old rules by 2.8
+* A player back from 18 or more days out on a minutes limit counts at 93 percent of his old minutes for the season, and at his limited minutes only for two weeks from his return
+* The week plays a legal 15. The day an IL player is due back the weakest man comes off, for both teams, and the page names him. It used to play all 17
+* noDrop in plan.json lists players he will trade but never drop. No pickup, IL return or trade names them as the man to cut. The plan now says who sits outside the best 15, and a deal that sends one of them says he adds nothing to the gain
+* The gain range is drawn on the card. The bar runs from cooled off to the best guess, the thin line is luck
+* Every deal and pickup says Checked with a code, Failed the check, or Not checked. The results come from data/checks.json, kept by a number with no names in it, and only count for the scan they were run on
+* Self test ok on 1,388 checks
+
 ## Version 26.61 (branch main), Dec 25 2026, the room score stops marking down stars who are back in a day or two
 A player tagged out but due back before a trade could even clear lost 20 percent of his room score, the same as a player with no return date. A top two player in the league read as a mid first rounder, so unfair star deals looked fair
 * A return date with no games missed now costs 3 percent, the same as a day to day tag. A real absence still costs by the share of games missed. No date at all still costs 20 percent
