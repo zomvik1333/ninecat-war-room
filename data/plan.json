@@ -1,5 +1,5 @@
 {
- "made": "2026-11-29",
+ "made": "2026-12-25",
  "note": "The season plan for every device. Order is FG%, FT%, 3PM, PTS, REB, AST, STL, BLK, TO. Roles are lock, build, bonus, low, punt and swing.",
  "roles": [
   "low",
@@ -32,38 +32,36 @@
    "Donovan Mitchell",
    "Julius Randle",
    "Trey Murphy III",
-   "Yaxel Lendeborg",
    "Immanuel Quickley",
    "Jayson Tatum",
    "Cameron Boozer",
    "Onyeka Okongwu",
-   "Kyrie Irving",
-   "Moussa Diabate"
+   "Moussa Diabate",
+   "Devin Booker",
+   "Naz Reid"
   ],
   "float": [
    "Grayson Allen",
-   "Brook Lopez",
-   "Matisse Thybulle",
-   "Jordan Poole",
-   "Kevin Porter Jr."
+   "Jrue Holiday",
+   "Tari Eason",
+   "Matisse Thybulle"
   ],
   "drop": [
-   "Tre Jones"
+   "Jeremiah Fears"
   ]
  },
- "review": {
-  "Grayson Allen": {
-   "games": 5,
-   "note": "his first five games after the Nov 10 trade for Klay, a Hornets starter level role keeps him floating, a clear step back makes him droppable"
-  },
-  "Matisse Thybulle": {
-   "games": 22,
-   "note": "Austin Reaves returned on Nov 27, which was his 19th game (21 minutes, 4 steals). After four games with Reaves back, so after his 22nd game, if Thybulle is still a lead steals source he stays floating, if his minutes and steals fall he becomes droppable"
-  },
+ "review": {},
+ "tiersNote": "Set by Vikas on Oct 24 2026, kept up by the nightly scan under his pickup rule. trade is trade only, never dropped unless out for the season or out more than 6 weeks with no IL spot. float is earning his spot, never dropped for a stream. drop goes for any clear upgrade. A player on no list counts as droppable. review gives the games after which a spot is checked again. On Dec 25 the scan took Tobias Harris off after he was dropped for Jeremiah Fears, placed Fears floating as a starter with a two game review, closed the Grayson Allen review as floating, and moved Matisse Thybulle to droppable. The same day Vikas said he would rather trade Thybulle, so he is back to floating. He still sits outside the best 15. Older tier history is in the notes folder backups. On Dec 27 the scan placed Tre Jones, added Dec 26 for the weekend, as droppable. On Dec 29 the scan took Tre Jones off after he was dropped for Jordan Goodwin, placed Goodwin as droppable since Vikas said he goes when Naz Reid is back, and closed the Jeremiah Fears review. Fears had 30 minutes a game but no steals in his two games, so his review note makes him droppable.",
+ "noOffer": {
   "Kevin Porter Jr.": {
-   "games": 6,
-   "note": "Added Nov 28 as a stash while he gets into game shape with Orlando. Vikas set a six game watch from his first game. The first two are warm ups, after that his line should climb game by game toward what he did with Milwaukee last season. If six games pass with nothing commendable, drop him"
+   "until": "",
+   "why": "Held by choice, Vikas Dec 16 2026, until his Orlando role is clear. Take this entry out, or give it an until day, to see his deals again"
   }
  },
- "tiersNote": "Set by Vikas on Oct 24 2026, updated Oct 26, Oct 28, Nov 4, Nov 11 and Nov 15 2026. On Nov 11 Kyrie joined trade only, Larsson moved up to floating and Hayes became the first drop. On Nov 15 Missi joined floating after his return, Larsson and Hayes had left the roster. Later on Nov 15 Dunn became droppable after 18, 19 and 20 minute games, with the weekend rentals Thybulle and Cameron Johnson. On Nov 16 Dunn left the roster and Brook Lopez came in. He was first placed droppable, then moved to floating the same day under the pickup rule, since his line as a starter is good, with a review after two games. trade is trade only, never dropped unless out for the season or out more than 6 weeks with no IL spot. float is earning his spot, never dropped for a stream. drop goes for any clear upgrade. A player on no list counts as droppable. review gives the games after which a spot is checked again and what else to watch. Streams should favor players who also last. On Nov 20 Vikas dropped Keaton Wagler and added Jalen Green. The nightly scan placed Green droppable under the pickup rule, since his season line is middling for nine cat (about 12 points on 42 percent with 2.5 turnovers in 27 minutes) and his last two weeks rank near 260. Vikas can move him up. Also on Nov 20 two reviews came due and the scan made the calls. Brook Lopez holds the Clippers starting center job on the depth chart with a 23 point game this week, so he stays floating and his review is closed. Onyeka Okongwu reached 15 games at about 15 points and 8 boards in 31 minutes as Atlanta lead center with no better center on waivers, so he stays trade only and his review is closed. On Nov 21 Vikas moved Moussa Diabate to trade only, he is playing great. Yves Missi became droppable, first in line ahead of Jalen Green, since he is playing badly. Vassell and Lopez stay floating, Grayson Allen still has to earn his spot. Thybulle stays floating with a review once Austin Reaves returns. On Nov 23 Vikas dropped Missi for Jordan Poole as a stream for the Haziq week. The Nov 24 scan placed Poole droppable, first to go once the usage ends, ahead of Jalen Green. On Nov 28 Vikas dropped Jalen Green for Kevin Porter Jr. and Devin Vassell for Kyle Kuzma. On his word Porter is floating with a six game watch from his first game, drop him if nothing commendable shows by then. Kuzma is a weekend rental and droppable, first to go. The scan moved Jordan Poole up to floating after three useful games in a row and because Vikas said he wants to hold him. On Nov 28 Kuzma sat with a sore foot and Vikas dropped him the same day for another player, so he came off the tiers on Nov 29. The new player is tiered at the next Yahoo read. The Nov 29 Yahoo read showed Tre Jones in for Kuzma. The scan placed him droppable under the pickup rule, since his minutes are up only while Josh Giddey is hurt and his line is thin for nine cat (about 11 points and 5 assists with almost no threes)."
+ "noDeal": {},
+ "blocksNote": "Added Dec 18 2026 with version 26.54. noOffer lists players never offered in a trade right now, by name. noDeal lists managers he cannot deal with right now, by team id. until is a day like 2026-12-31 and the block ends after it, empty means until the entry is taken out. checkOffer still scores a blocked deal and names the block. On Dec 27 2026 Vikas opened both blocked managers again, so noDeal is empty.",
+ "noDrop": [
+  "Matisse Thybulle"
+ ],
+ "noDropNote": "Players he will trade but never drop, Vikas Dec 25 2026. They always count in the best 15."
 }
